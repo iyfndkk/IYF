@@ -1,0 +1,5 @@
+Bu klasore yazi tanima dosyalari konur:
+tesseract.min.js
+worker.min.js
+tesseract-core-simd-lstm.wasm.js
+tur.traineddata.gz

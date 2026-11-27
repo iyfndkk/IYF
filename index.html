@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -154,6 +154,7 @@ nav button.on{color:var(--accent)}
 <div id="sheet" hidden><div class="sheet-card" id="sheetCard"></div></div>
 <div id="toast"></div>
 <input type="file" id="bkFile" accept=".json,application/json" hidden>
+<input type="file" id="progImg" accept="image/*" hidden>
 
 <script>
 'use strict';
@@ -223,7 +224,7 @@ async function openBlob(blobStr, pw){
 }
 
 function emptyDB(){
-  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], settings:{}, created:Date.now()};
+  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], deleted:{}, settings:{}, created:Date.now()};
 }
 function migrate(db){
   const e = emptyDB();
@@ -236,11 +237,140 @@ function persist(){
   if (!KEY) return;
   const snapshot = DB;
   saveChain = saveChain.then(async () => {
-    try { localStorage.setItem(STORE, await seal(KEY, snapshot)); }
+    try { stamp(snapshot); localStorage.setItem(STORE, await seal(KEY, snapshot)); scheduleSync(); }
     catch(e){ toast('Kaydedilemedi: ' + e.message); }
   });
   return saveChain;
 }
+
+/* ---------- Değişiklik damgası (senkron için) ----------
+   Her kayıt değişince updated=şimdi; silinen kayıtlar DB.deleted'a yazılır. */
+let LAST = new Map();
+function eachRec(db, fn){
+  db.passwords.forEach(r => fn(r, 'p')); db.cards.forEach(r => fn(r, 'c'));
+  db.weekly.forEach(d => d.forEach(r => fn(r, 'w'))); db.workouts.forEach(d => d.forEach(r => fn(r, 's')));
+  db.courses.forEach(c => { fn(c, 'k'); c.notes.forEach(n => fn(n, 'n')); });
+}
+const recSig = (r, t) => JSON.stringify(r, (k, v) => (k === 'updated' || (t === 'k' && k === 'notes')) ? undefined : v);
+function snapshotSigs(db){ LAST = new Map(); eachRec(db, (r, t) => { if (r.id) LAST.set(r.id, recSig(r, t)); }); }
+function stamp(db){
+  const now = Date.now(), seen = new Set();
+  eachRec(db, (r, t) => {
+    if (!r.id) r.id = uid();
+    seen.add(r.id);
+    const s = recSig(r, t);
+    if (LAST.get(r.id) !== s){ r.updated = now; LAST.set(r.id, s); }
+    if (db.deleted[r.id]) delete db.deleted[r.id];
+  });
+  for (const id of [...LAST.keys()]) if (!seen.has(id)){ db.deleted[id] = now; LAST.delete(id); }
+}
+
+/* ---------- Senkron (GitHub gizli gist, uçtan uca şifreli) ---------- */
+const GH = 'https://api.github.com';
+const SYNC_FILE = 'iyf-sync.json';
+let SYNC = null, syncBusy = false, syncAgain = false, syncTimer = null, lastSync = 0, syncErr = '';
+async function loadSync(){ try { SYNC = (await idbGet('sync')) || null; } catch { SYNC = null; } }
+async function gh(path, opt = {}){
+  const r = await fetch(GH + path, { ...opt, cache:'no-store', headers:{ 'Authorization':'Bearer ' + (opt.token || SYNC.token), 'Accept':'application/vnd.github+json', ...(opt.body ? {'Content-Type':'application/json'} : {}) } });
+  if (r.status === 401) throw new Error('GitHub anahtarı geçersiz');
+  if (!r.ok) throw new Error('GitHub hatası ' + r.status);
+  return r.json();
+}
+async function remoteGet(token, gistId){
+  const g = await gh('/gists/' + gistId, {token});
+  const f = g.files && g.files[SYNC_FILE];
+  if (!f) throw new Error('Senkron dosyası bulunamadı');
+  if (!f.truncated) return f.content;
+  const r = await fetch(f.raw_url, {cache:'no-store'}); return r.text();
+}
+async function sealSync(key, salt, db){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(db)));
+  return JSON.stringify({app:'IYF-sync', v:1, salt, iv:b64(iv), ct:b64(ct)});
+}
+async function unsealSync(key, str){
+  const s = JSON.parse(str);
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:ub64(s.iv)}, key, ub64(s.ct))));
+}
+function mergeList(a, b, del){
+  const m = new Map();
+  [...a, ...b].forEach(r => { const o = m.get(r.id); if (!o || (r.updated || 0) > (o.updated || 0)) m.set(r.id, r); });
+  return [...m.values()].filter(r => !(del[r.id] && del[r.id] >= (r.updated || 0)));
+}
+function syncMerge(L, R){
+  R = migrate(R);
+  const del = {...R.deleted};
+  for (const [k, v] of Object.entries(L.deleted)) if (!del[k] || v > del[k]) del[k] = v;
+  const out = {...L, deleted:del};
+  out.passwords = mergeList(L.passwords, R.passwords, del);
+  out.cards = mergeList(L.cards, R.cards, del);
+  out.weekly = L.weekly.map((d, i) => mergeList(d, R.weekly[i] || [], del));
+  out.workouts = L.workouts.map((d, i) => mergeList(d, R.workouts[i] || [], del));
+  const cs = mergeList(L.courses, R.courses, del);
+  out.courses = cs.map(c => {
+    const l = L.courses.find(x => x.id === c.id), r = R.courses.find(x => x.id === c.id);
+    return {...c, notes: mergeList(l ? l.notes : [], r ? r.notes : [], del)};
+  });
+  return out;
+}
+const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, d:db.deleted});
+async function syncNow(){
+  if (!SYNC || !DB || !KEY) return;
+  if (syncBusy){ syncAgain = true; return; }
+  if (!$('#sheet').hidden){ scheduleSync(4000); return; }      // form açıkken bekle
+  syncBusy = true;
+  try {
+    await saveChain;
+    const remote = await unsealSync(SYNC.key, await remoteGet(SYNC.token, SYNC.gistId));
+    const before = canonical(DB);
+    const merged = syncMerge(DB, remote);
+    if (!$('#sheet').hidden){ scheduleSync(4000); return; }
+    const changedLocal = canonical(merged) !== before;
+    if (changedLocal){ DB = merged; snapshotSigs(DB); localStorage.setItem(STORE, await seal(KEY, DB)); render(); }
+    if (canonical(merged) !== canonical(migrate(remote))){
+      await gh('/gists/' + SYNC.gistId, {method:'PATCH', body:JSON.stringify({files:{[SYNC_FILE]:{content: await sealSync(SYNC.key, SYNC.salt, merged)}}})});
+    }
+    lastSync = Date.now(); syncErr = '';
+  } catch(e){ syncErr = e.message; }
+  finally {
+    syncBusy = false; updateSyncLine();
+    if (syncAgain){ syncAgain = false; scheduleSync(500); }
+  }
+}
+function scheduleSync(ms = 2500){ if (!SYNC) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
+function updateSyncLine(){
+  const el = $('#syncLine'); if (!el) return;
+  el.textContent = syncErr ? 'Hata: ' + syncErr : lastSync ? 'Son senkron: ' + new Date(lastSync).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : 'Bağlanıyor…';
+}
+setInterval(() => { if (SYNC && DB && !document.hidden) syncNow(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+addEventListener('online', () => syncNow());
+
+async function connectSync(token, pass){
+  token = token.trim();
+  const gists = await gh('/gists?per_page=100', {token});
+  const found = gists.find(g => g.files && g.files[SYNC_FILE]);
+  let gistId, salt, key, remoteDb = null;
+  if (found){
+    gistId = found.id;
+    const str = await remoteGet(token, gistId);
+    salt = JSON.parse(str).salt;
+    key = await deriveKey(pass, ub64(salt));
+    try { remoteDb = await unsealSync(key, str); } catch { throw new Error('Senkron parolası yanlış'); }
+  } else {
+    salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    key = await deriveKey(pass, ub64(salt));
+  }
+  if (remoteDb){ DB = syncMerge(DB, remoteDb); snapshotSigs(DB); await persist(); }
+  const content = await sealSync(key, salt, DB);
+  if (found) await gh('/gists/' + gistId, {method:'PATCH', token, body:JSON.stringify({files:{[SYNC_FILE]:{content}}})});
+  else gistId = (await gh('/gists', {method:'POST', token, body:JSON.stringify({description:'IYF senkron (şifreli)', public:false, files:{[SYNC_FILE]:{content}}})})).id;
+  SYNC = {token, gistId, salt, key};
+  await idbSet('sync', SYNC);
+  lastSync = Date.now(); syncErr = '';
+  return !!found;
+}
+
 
 /* ---------- Giriş ---------- */
 const stored = () => { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } };
@@ -267,7 +397,7 @@ $('#enterBtn').addEventListener('click', async () => {
     } else {
       const k = await deviceKey(false);
       if (!k) throw new Error('nokey');
-      DB = migrate(await unseal(k, s)); KEY = k;
+      DB = migrate(await unseal(k, s)); KEY = k; snapshotSigs(DB);
     }
     enterApp();
   } catch {
@@ -280,7 +410,7 @@ $('#migrateForm').addEventListener('submit', async e => {
   e.preventDefault();
   try {
     const r = await openBlob(localStorage.getItem(STORE), $('#oldPw').value);
-    KEY = await deviceKey(true); DB = migrate(r.db);
+    KEY = await deviceKey(true); DB = migrate(r.db); snapshotSigs(DB);
     await persist(); $('#oldPw').value = '';
     enterApp(); toast('Artık parola sorulmayacak');
   } catch { lockErr('Yanlış parola.'); $('#oldPw').select(); }
@@ -297,6 +427,7 @@ const ICONS = {
   dice:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 const svg = (n, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
@@ -308,7 +439,9 @@ const UI = { vaultMode:'pw', tab:'home', progMode:'weekly', day:todayIdx(), cour
 function enterApp(){
   $('#lock').hidden = true; $('#app').hidden = false;
   UI.day = todayIdx();
+  if (!LAST.size) snapshotSigs(DB);
   render();
+  loadSync().then(() => syncNow());
 }
 
 function render(){
@@ -317,6 +450,7 @@ function render(){
   $('#title').textContent = titles[UI.tab];
   $('#view').innerHTML = VIEWS[UI.tab]();
   if (UI.tab === 'vault' && $('#q')) bindSearch();
+  updateSyncLine();
 }
 
 function toast(msg){
@@ -417,7 +551,8 @@ const VIEWS = {
           ? `<button class="item" data-a="wEdit" data-id="${it.id}"><span class="badge">${esc(it.time ? it.time + (it.end ? '–' + it.end : '') : '—')}</span><div class="t"><b>${esc(it.title)}</b>${it.note?`<small>${esc(it.note)}</small>`:''}</div><span class="chev">›</span></button>`
           : workoutRow(it, UI.day, true)).join('')
         : `<div class="empty">${DAYS[UI.day]} için ${isW ? 'plan' : 'antrenman'} yok.</div>`}</div>
-      ${isW ? `<div class="row" style="margin-bottom:12px"><button class="addbtn" style="margin:0" data-a="wAdd">${svg('plus')} Plan ekle</button><button class="addbtn" style="margin:0" data-a="progBulk">${svg('copy')} Toplu ekle</button></div>`
+      ${isW ? `<div class="row" style="margin-bottom:12px"><button class="addbtn" style="margin:0" data-a="wAdd">${svg('plus')} Plan ekle</button><button class="addbtn" style="margin:0" data-a="progBulk">${svg('copy')} Toplu ekle</button></div>
+              <button class="addbtn" data-a="progPhoto">${svg('camera')} Fotoğraftan ekle</button>`
             : `<button class="addbtn" data-a="sAdd">${svg('plus')} Egzersiz ekle</button>`}
       ${!isW && items.length ? `<button class="btn ghost" data-a="sCopy">Bu günü başka güne kopyala</button>` : ''}`;
   },
@@ -444,6 +579,14 @@ const VIEWS = {
 
   settings(){
     return `
+      <div class="card"><h3>Bilgisayarla senkron</h3>
+        ${SYNC ? `<p class="hint" style="margin-top:0">Bağlı. Bu cihazda yaptığın değişiklikler birkaç saniye içinde diğer cihaza geçer.</p>
+          <p class="hint" id="syncLine"></p>
+          <button class="btn" data-a="syncNowBtn">Şimdi senkronla</button>
+          <button class="btn danger" data-a="syncOff">Bu cihazda senkronu kapat</button>`
+        : `<p class="hint" style="margin-top:0">Telefon ve bilgisayar aynı verileri görsün. Veriler senkron parolanla şifrelenip GitHub hesabındaki gizli bir dosyada tutulur; parola olmadan kimse okuyamaz.</p>
+          <button class="btn" data-a="syncSetup">Senkronu aç</button>`}
+      </div>
       <div class="card"><h3>Yedek</h3>
         <p class="hint" style="margin-top:0">Yedek alırken bir yedek parolası belirlersin; dosya bu parolayla şifrelenir. Geri yüklerken aynı parola istenir. Dosyayı iCloud Drive'a (Dosyalar) kaydet.</p>
         <button class="btn" data-a="exportBk">Yedek al</button>
@@ -605,6 +748,150 @@ function parseProgram(text){
   }
   return out;
 }
+
+/* ---------- Fotoğraftan program (çevrimdışı yazı tanıma, ocr/ klasörü) ---------- */
+const OCR_URL = new URL('ocr/', location.href).href;
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('missing')); document.head.appendChild(s); }); }
+async function prepImage(file){
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+async function ocrImage(file, onProgress){
+  if (!window.Tesseract) await loadScript(OCR_URL + 'tesseract.min.js');
+  const img = await prepImage(file);
+  const worker = await Tesseract.createWorker('tur', 1, {
+    workerPath: OCR_URL + 'worker.min.js',
+    corePath: OCR_URL + 'tesseract-core-simd-lstm.wasm.js',
+    langPath: OCR_URL.replace(/\/$/, ''),
+    workerBlobURL: false,
+    logger: m => onProgress(m),
+  });
+  try {
+    const { data } = await worker.recognize(img, {}, { text:true, blocks:true });
+    return data;
+  } finally { worker.terminate(); }
+}
+function wordsOf(data){
+  if (data.words && data.words.length) return data.words;
+  const out = [];
+  (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => (l.words || []).forEach(w => out.push(w)))));
+  return out;
+}
+const DAY_WORDS = {pazartesi:0,pzt:0,ptesi:0,sali:1,sal:1,carsamba:2,car:2,crs:2,persembe:3,per:3,prs:3,cuma:4,cum:4,cumartesi:5,cmt:5,ctesi:5,pazar:6,paz:6,monday:0,tuesday:1,wednesday:2,thursday:3,friday:4,saturday:5,sunday:6,mon:0,tue:1,wed:2,thu:3,fri:4,sat:5,sun:6};
+const dayOfWord = t => { const x = trLow(t).replace(/[^a-z]/g, ''); return x in DAY_WORDS ? DAY_WORDS[x] : null; };
+const TIME_G = /(\d{1,2})[:.](\d{2})/g;
+const hhmm = (h, m) => `${String(h).padStart(2,'0')}:${m}`;
+const ROOM_RX = /\b((?:[A-ZÇĞİÖŞÜ]{1,4}[- ]?\d{1,4}[A-Z]?)|(?:Amfi|Derslik|Salon|Lab\.?|Lab)\s*[-]?\s*\d*[A-Z]?)\b/;
+
+/* Tablo fotoğrafı: gün başlıklarının konumuna göre sütunları, sol taraftaki saatlere göre satırları bulur */
+function tableFromWords(words){
+  const W = words.filter(w => w.text && w.text.trim() && (w.confidence ?? 100) > 25)
+    .map(w => ({ t:w.text.trim(), x0:w.bbox.x0, x1:w.bbox.x1, y0:w.bbox.y0, y1:w.bbox.y1, cx:(w.bbox.x0+w.bbox.x1)/2, cy:(w.bbox.y0+w.bbox.y1)/2, h:Math.max(8, w.bbox.y1-w.bbox.y0) }));
+  const heads = W.map(w => ({ w, d:dayOfWord(w.t) })).filter(h => h.d !== null);
+  let best = [];
+  heads.forEach(h => {
+    const uniq = new Map();
+    heads.filter(o => Math.abs(o.w.cy - h.w.cy) < Math.max(h.w.h, o.w.h) * 1.5).forEach(o => { if (!uniq.has(o.d)) uniq.set(o.d, o); });
+    if (uniq.size > best.length) best = [...uniq.values()];
+  });
+  if (best.length < 2) return null;                      // tablo değil (liste olabilir)
+  const cols = best.sort((a,b) => a.w.cx - b.w.cx).map(h => ({ d:h.d, cx:h.w.cx }));
+  const gaps = cols.slice(1).map((c,i) => c.cx - cols[i].cx);
+  const colW = Math.min(...gaps);
+  const headBottom = Math.max(...best.map(h => h.w.y1));
+  const headSet = new Set(best.map(h => h.w));
+  const leftEdge = cols[0].cx - colW * 0.55;
+  const colOf = x => cols.reduce((b, c) => Math.abs(c.cx - x) < Math.abs(b.cx - x) ? c : b);
+  const body = W.filter(w => !headSet.has(w) && w.cy > headBottom - 2 && w.cx < cols[cols.length-1].cx + colW * 0.6);
+  const timesIn = t => [...t.matchAll(TIME_G)].filter(m => +m[1] < 24 && +m[2] < 60).map(m => hhmm(+m[1], m[2]));
+
+  // Satırlar: sol sütundaki saatler
+  const left = body.filter(w => w.cx < leftEdge && timesIn(w.t).length);
+  const rows = [];
+  left.sort((a,b) => a.cy - b.cy).forEach(w => {
+    const r = rows.find(r => Math.abs(r.y - w.cy) < w.h * 0.9);
+    const ts = timesIn(w.t);
+    if (r) { r.ws.push(w); r.times.push(...ts); r.y = (r.y + w.cy) / 2; }
+    else rows.push({ y:w.cy, ws:[w], times:ts });
+  });
+  rows.forEach(r => { r.ws.sort((a,b) => a.x0 - b.x0); r.start = r.times[0]; r.end = r.times[1] || ''; });
+  const used = new Set(left);
+
+  // Hücreler
+  const cells = new Map();
+  const cellWords = body.filter(w => !used.has(w) && w.cx >= leftEdge);
+  if (rows.length){
+    cellWords.forEach(w => {
+      const c = colOf(w.cx);
+      let ri = 0, bd = Infinity; rows.forEach((r,i) => { const d = Math.abs(r.y - w.cy); if (d < bd){ bd = d; ri = i; } });
+      const k = c.d + '|' + ri; if (!cells.has(k)) cells.set(k, { d:c.d, ri, ws:[] }); cells.get(k).ws.push(w);
+    });
+  } else {
+    // Sol saat sütunu yoksa: sütun içinde dikey boşluklara göre hücrelere böl
+    cols.forEach(c => {
+      const ws = cellWords.filter(w => colOf(w.cx) === c).sort((a,b) => a.cy - b.cy);
+      let cur = null, prev = null, n = 0;
+      ws.forEach(w => { if (!cur || w.y0 - prev.y1 > w.h * 1.4){ cur = { d:c.d, ri:n++, ws:[] }; cells.set(c.d + '|' + cur.ri + '|' + cur.ws.length + Math.random(), cur); } cur.ws.push(w); prev = w; });
+    });
+  }
+  const out = [];
+  cells.forEach(cell => {
+    const ws = cell.ws.sort((a,b) => (Math.abs(a.cy - b.cy) < Math.min(a.h,b.h) * 0.6 ? a.x0 - b.x0 : a.cy - b.cy));
+    let txt = ws.map(w => w.t).join(' ');
+    const inTimes = timesIn(txt);
+    txt = txt.replace(/(\d{1,2})[:.](\d{2})/g, ' ').replace(/[|_~=]+/g, ' ').replace(/\s*[-–—]\s*(?=\s|$)/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    if (!/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(txt)) return;
+    let note = ''; const rm = txt.match(ROOM_RX);
+    if (rm && rm[0].length < txt.length){ note = rm[0].trim(); txt = txt.replace(rm[0], ' ').replace(/[()[\],]+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
+    const r = rows[cell.ri];
+    out.push({ day:cell.d, ri:cell.ri, y: Math.min(...ws.map(w => w.cy)), time: inTimes[0] || r?.start || '', end: inTimes[1] || r?.end || '', title:txt, note });
+  });
+  // Aynı gün art arda aynı ders → birleştir (2 saatlik dersler)
+  out.sort((a,b) => a.day - b.day || a.y - b.y);
+  const merged = [];
+  out.forEach(e => {
+    const p = merged[merged.length - 1];
+    if (p && p.day === e.day && trLow(p.title) === trLow(e.title) && rows.length && e.ri === p.ri + 1){ p.end = e.end || e.time; p.ri = e.ri; if (!p.note) p.note = e.note; }
+    else merged.push({ ...e });
+  });
+  return merged;
+}
+function programToText(entries){
+  const byDay = [[],[],[],[],[],[],[]];
+  entries.forEach(e => byDay[e.day].push(e));
+  return byDay.map((es, d) => es.length ? DAYS[d] + '\n' + es.sort((a,b) => (a.time||'99').localeCompare(b.time||'99'))
+    .map(e => `${e.time ? e.time + (e.end ? '-' + e.end : '') + ' ' : ''}${e.title}${e.note ? ' (' + e.note + ')' : ''}`).join('\n') : '').filter(Boolean).join('\n\n');
+}
+function progBulkSheet(text, hint){
+  openSheet(`<h2>Programı toplu ekle</h2>
+    <p class="hint">${hint || 'Programını yapıştır. Gün adını başlık olarak ya da satır başına yaz, saatleri 09:30 veya 09:30-11:00 şeklinde yaz.'}</p>
+    <textarea class="input" id="progText" style="min-height:260px" placeholder="Pazartesi&#10;09:30-11:00 Makro İktisat (B-204)&#10;13:00 Spor&#10;&#10;Salı&#10;10:00 İstatistik">${esc(text || '')}</textarea>
+    <button class="btn" data-a="progParse">Ayrıştır</button>
+    <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
+}
+async function progFromPhoto(file){
+  openSheet(`<h2>Fotoğraf okunuyor…</h2><p class="hint" id="ocrMsg">Hazırlanıyor. İlk seferde yazı tanıma dosyaları yükleniyor, biraz sürebilir.</p>
+    <div style="height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin:14px 0"><i id="ocrBar" style="display:block;height:100%;width:3%;background:var(--accent);transition:width .2s"></i></div>
+    <p class="hint">Fotoğraf telefondan çıkmaz, burada okunur.</p>`);
+  try {
+    const data = await ocrImage(file, m => {
+      const bar = $('#ocrBar'), msg = $('#ocrMsg'); if (!bar) return;
+      if (m.status === 'recognizing text'){ bar.style.width = Math.max(10, Math.round(m.progress * 100)) + '%'; msg.textContent = 'Okunuyor… %' + Math.round(m.progress * 100); }
+      else if (/load/.test(m.status)) msg.textContent = 'Yazı tanıma hazırlanıyor…';
+    });
+    const table = tableFromWords(wordsOf(data));
+    let text = table && table.length ? programToText(table) : '';
+    if (!text){ const list = parseProgram(data.text || ''); text = list.length ? programToText(list) : (data.text || '').trim(); }
+    if (!text) return progBulkSheet('', 'Fotoğrafta yazı bulunamadı. Daha net, düz ve yakından bir fotoğraf dene.');
+    progBulkSheet(text, 'Fotoğraftan okunanlar aşağıda. Yanlış okunan yerleri düzelt, sonra Ayrıştır\'a bas.');
+  } catch (e) {
+    progBulkSheet('', e.message === 'missing' ? 'Yazı tanıma dosyaları eksik (ocr klasörü).' : 'Fotoğraf okunamadı: ' + e.message);
+  }
+}
+
 function progPreview(){
   const items = sheetExtra.prog, sel = items.filter(x => x.sel).length;
   openSheet(`<h2>${items.length} plan bulundu</h2><p class="hint">Eklemek istemediklerinin işaretini kaldır. Mevcut planların silinmez, bunlar eklenir.</p>
@@ -724,11 +1011,8 @@ const A = {
   progMode: d => { UI.progMode = d.m; render(); },
   day: d => { UI.day = +d.i; render(); },
   wAdd: () => weeklyForm(),
-  progBulk: () => openSheet(`<h2>Programı toplu ekle</h2>
-    <p class="hint">Programını yapıştır. Gün adını başlık olarak ya da satır başına yaz, saatleri 09:30 veya 09:30-11:00 şeklinde yaz.</p>
-    <textarea class="input" id="progText" style="min-height:240px" placeholder="Pazartesi&#10;09:30-11:00 Makro İktisat (B-204)&#10;13:00 Spor&#10;&#10;Salı&#10;10:00 İstatistik"></textarea>
-    <button class="btn" data-a="progParse">Ayrıştır</button>
-    <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`),
+  progBulk: () => progBulkSheet(),
+  progPhoto: () => $('#progImg').click(),
   progParse: () => {
     const items = parseProgram($('#progText').value);
     if (!items.length) return toast('Gün adı bulunamadı');
@@ -780,7 +1064,26 @@ const A = {
     }
   }),
   importBk: () => $('#bkFile').click(),
-  wipe: () => confirmSheet('Şifreler, programlar ve notlar dahil HER ŞEY bu cihazdan silinecek. Yedeğin yoksa geri dönüşü yok.', () => { localStorage.removeItem(STORE); showLock(); }, 'Her şeyi sil'),
+  syncSetup: () => {
+    sheetSave = null;
+    openSheet(`<h2>Senkronu aç</h2><form id="syncForm">
+      <label class="f">GitHub anahtarı (token)</label><input class="input mono" name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_…">
+      <label class="f">Senkron parolası</label><input class="input" type="password" name="pass" autocomplete="off" placeholder="Her cihazda aynı parola">
+      <p class="hint">Senkron parolası sadece cihazı bağlarken bir kere sorulur. Telefonda ve bilgisayarda aynı parolayı gir. Unutursan yeni bir parolayla baştan kurman gerekir (cihazdaki veriler silinmez).</p>
+      <button class="btn" type="submit">Bağla</button><button class="btn ghost" type="button" data-a="closeSheet">Vazgeç</button></form>`);
+    $('#syncForm').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const v = Object.fromEntries(new FormData(ev.target).entries());
+      if (!v.token.trim()) return toast('Anahtar gerekli');
+      if (v.pass.length < 6) return toast('Parola en az 6 karakter');
+      const btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Bağlanıyor…';
+      try { const existed = await connectSync(v.token, v.pass); closeSheet(); render(); toast(existed ? 'Bağlandı, veriler birleştirildi' : 'Senkron başlatıldı'); }
+      catch(e){ toast(e.message); btn.disabled = false; btn.textContent = 'Bağla'; }
+    });
+  },
+  syncNowBtn: () => { syncNow(); toast('Senkronlanıyor…'); },
+  syncOff: () => confirmSheet('Bu cihaz artık senkronlanmayacak. Buradaki ve GitHub\'daki veriler silinmez.', async () => { SYNC = null; await idbSet('sync', null); render(); }, 'Kapat'),
+  wipe: () => confirmSheet('Şifreler, programlar ve notlar dahil HER ŞEY bu cihazdan silinecek ve bu cihazın senkronu kapanır (GitHub\'daki kopya silinmez). Yedeğin yoksa geri dönüşü yok.', async () => { localStorage.removeItem(STORE); SYNC = null; await idbSet('sync', null); LAST = new Map(); showLock(); }, 'Her şeyi sil'),
 };
 
 document.addEventListener('click', e => {
@@ -790,6 +1093,7 @@ document.addEventListener('click', e => {
   A[el.dataset.a](el.dataset, el, e);
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'progImg' && e.target.files[0]) { progFromPhoto(e.target.files[0]); e.target.value = ''; return; }
   if (e.target.id === 'bkFile' && e.target.files[0]) {
     const f = e.target.files[0];
     f.text().then(txt => {

@@ -1,5 +1,5 @@
 // IYF service worker: uygulama dosyalarını önbelleğe alır, internet olmadan da açılır.
-const CACHE = 'iyf-v5';
+const CACHE = 'iyf-v7';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,6 +16,7 @@ self.addEventListener('activate', e => {
 // Önce ağ (güncellemeler gelsin), olmazsa önbellek.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== location.origin) return;   // GitHub senkron isteklerine dokunma
   e.respondWith(
     fetch(e.request)
       .then(res => {
