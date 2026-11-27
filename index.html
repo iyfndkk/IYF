@@ -178,6 +178,77 @@ nav button.on{color:var(--accent);background:rgba(134,219,166,.09)}
 #toast{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transform:translate(-50%,8px);background:var(--bg4);color:var(--text);border:1px solid var(--line2);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:500;z-index:30;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4);white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .foot{color:var(--faint);font-size:12px;text-align:center;margin:26px 0 0;line-height:1.6}
+nav .brand,nav .navfoot{display:none}
+.item.sel{background:var(--bg3)}
+@media (min-width:960px){
+  body{background:radial-gradient(70% 55% at 75% -15%,#13261a 0%,var(--bg) 55%) fixed}
+  nav{left:0;top:0;bottom:0;transform:none;width:236px;border-radius:0;flex-direction:column;align-items:stretch;padding:26px 14px 18px;background:rgba(13,21,16,.72);border:0;border-right:1px solid var(--line);box-shadow:none;gap:2px}
+  nav .brand{display:flex;align-items:center;gap:11px;padding:0 10px 26px}
+  nav .brand img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+  nav .brand span{font:500 22px/1 var(--serif);letter-spacing:.02em;color:var(--text)}
+  nav button{flex:none;flex-direction:row;gap:12px;font-size:14.5px;padding:10px 12px;border-radius:10px;color:var(--muted);justify-content:flex-start}
+  nav button svg{width:19px;height:19px}
+  nav button:hover{background:var(--bg2);color:var(--text)}
+  nav button.on{background:var(--bg3);color:var(--text)}
+  nav button.on svg{color:var(--accent)}
+  nav .navfoot{display:block;margin-top:auto;padding:12px;font-size:12px;color:var(--faint);line-height:1.5;border-top:1px solid var(--line)}
+  nav .navfoot b{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+  header,main{margin-left:236px;max-width:none}
+  header{padding:42px 48px 8px}
+  header h1{font-size:42px}
+  main{padding:14px 48px 60px}
+  .item:hover,.tl .ev:hover{background:var(--bg3)}
+  .item.sel{box-shadow:inset 3px 0 0 var(--accent)}
+  .seg{max-width:320px}
+  .split{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;align-items:start}
+  .pl{min-width:0}
+  .pr{position:sticky;top:24px;background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:28px 30px}
+  .pr .ph{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .pr .ph .avatar{width:52px;height:52px;border-radius:15px;font-size:21px}
+  .pr .ph h2{flex:1;margin:0;font:500 30px/1.15 var(--serif);min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .pr .kv{padding:13px 14px 13px 16px}
+  .pr .ccard{max-width:400px;margin-bottom:10px}
+  .placeholder{height:380px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--faint);font-size:13.5px}
+  .placeholder i{font:italic 24px/1.3 var(--serif);color:var(--muted);margin-bottom:8px}
+  kbd{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border-radius:5px;border:1px solid var(--line2);color:var(--muted)}
+  .wallet .ccard.sel{outline:2px solid var(--accent);outline-offset:2px}
+  .cols2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+  .weektitle{color:var(--muted);font-size:14px;margin:16px 2px 12px}
+  .weekgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+  .daycol{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px 10px 10px;min-height:340px;display:flex;flex-direction:column}
+  .daycol.today{border-color:rgba(134,219,166,.32);background:linear-gradient(180deg,rgba(134,219,166,.05),var(--bg2) 40%)}
+  .daycol h4{margin:0 4px 6px;display:flex;align-items:baseline;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .daycol h4 b{font:500 22px/1 var(--serif);letter-spacing:0;color:var(--text);text-transform:none}
+  .daycol.today h4{color:var(--accent)}
+  .blk{display:block;width:100%;text-align:left;background:var(--bg3);border-radius:10px;padding:8px 10px;margin-top:7px;border-left:3px solid var(--accent2);transition:background .12s}
+  .blk:hover{background:var(--bg4)}
+  .blk .tm{font-size:11.5px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+  .blk b{display:block;font-size:13.5px;font-weight:500;line-height:1.3;margin-top:1px;overflow-wrap:anywhere}
+  .blk small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+  .blk.past{opacity:.5}
+  .blk.now{border-left-color:var(--accent);background:var(--bg4)}
+  .blk.wo{display:flex;gap:8px;align-items:flex-start;border-left:0;cursor:pointer}
+  .blk.wo .check{width:18px;height:18px;margin-top:1px}
+  .blk.wo .check.on::after{width:4px;height:8px;border-width:0 2px 2px 0}
+  .blk.wo.done b{text-decoration:line-through;color:var(--muted)}
+  .dayadd{width:100%;margin-top:auto;padding:7px;border-radius:10px;color:var(--faint);font-size:18px;line-height:1;opacity:0;transition:opacity .15s,color .15s}
+  .daycol:hover .dayadd{opacity:1}
+  .dayadd:hover{color:var(--accent);background:var(--bg3)}
+  .notegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .notecard{text-align:left;background:var(--bg3);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;min-height:140px;display:flex;flex-direction:column;gap:7px;transition:background .12s,border-color .12s}
+  .notecard:hover{border-color:var(--line2);background:var(--bg4)}
+  .notecard b{font:500 18px/1.25 var(--serif)}
+  .notecard p{color:var(--muted);font-size:13.5px;line-height:1.5;margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .notecard small{color:var(--faint);font-size:12px;margin-top:auto}
+  .settingswrap{max-width:640px}
+  #sheet{align-items:center}
+  .sheet-card{border-radius:22px;max-width:540px;max-height:86vh;padding:26px 28px 22px;border:1px solid var(--line2);animation:pop .18s ease-out;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .sheet-card::before{display:none}
+  @keyframes pop{from{transform:scale(.97);opacity:0}}
+  .sheet-card textarea.input{min-height:300px}
+  #toast{bottom:32px;left:calc(50% + 118px)}
+  ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:5px;border:2px solid var(--bg)}
+}
 </style>
 </head>
 <body>
@@ -397,6 +468,7 @@ async function syncNow(){
 }
 function scheduleSync(ms = 2500){ if (!SYNC) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
 function updateSyncLine(){
+  const ns = $('#navSync'); if (ns && SYNC) ns.textContent = syncErr ? 'Hata: ' + syncErr : lastSync ? 'Son: ' + new Date(lastSync).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) : 'Bağlanıyor…';
   const el = $('#syncLine'); if (!el) return;
   el.textContent = syncErr ? 'Hata: ' + syncErr : lastSync ? 'Son senkron: ' + new Date(lastSync).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : 'Bağlanıyor…';
 }
@@ -515,21 +587,22 @@ function headerFor(){
     case 'vault': return UI.vaultMode === 'cards'
       ? {eyebrow: `${DB.cards.length} kart`, title:'Kasa', add:true}
       : {eyebrow: `${DB.passwords.length} şifre`, title:'Kasa', add:true};
-    case 'program': return {eyebrow: UI.progMode === 'weekly' ? 'Haftalık' : 'Spor', title:'Program', add:true};
+    case 'program': return {eyebrow: UI.progMode === 'weekly' ? 'Haftalık' : 'Spor', title:'Program', add:!isDesk()};
     case 'notes': {
       const c = UI.course && DB.courses.find(x => x.id === UI.course);
-      return c ? {eyebrow:'', back:true, title:c.name, add:true} : {eyebrow:`${DB.courses.length} ders`, title:'Notlar', add:true};
+      return c && !isDesk() ? {eyebrow:'', back:true, title:c.name, add:true} : {eyebrow:`${DB.courses.length} ders`, title:'Notlar', add:true};
     }
     default: return {eyebrow:'', title:'Ayarlar', add:false};
   }
 }
 function render(){
-  $('#tabs').innerHTML = TABS.map(([k,l]) => `<button data-a="tab" data-k="${k}" class="${UI.tab===k?'on':''}">${svg(k, 1.7)}${l}</button>`).join('');
+  $('#tabs').innerHTML = `<div class="brand"><img src="icon-192.png" alt=""><span>IYF</span></div>` + TABS.map(([k,l]) => `<button data-a="tab" data-k="${k}" class="${UI.tab===k?'on':''}">${svg(k, 1.7)}${l}</button>`).join('')
+    + `<div class="navfoot"><b>${SYNC ? 'Senkron açık' : 'Sadece bu cihaz'}</b><span id="navSync">${SYNC ? '' : 'Veriler AES-256 ile şifreli'}</span></div>`;
   const h = headerFor();
   $('#eyebrow').innerHTML = h.back ? `<button class="back" data-a="courseBack">‹ Notlar</button>` : esc(h.eyebrow);
   $('#title').textContent = h.title;
   $('#hact').innerHTML = h.add ? `<button class="iconbtn acc" data-a="addMenu" aria-label="Ekle">${svg('plus', 2.2)}</button>` : '';
-  $('#view').innerHTML = VIEWS[UI.tab]();
+  $('#view').innerHTML = (isDesk() ? DESK_VIEWS : VIEWS)[UI.tab]();
   if (UI.tab === 'vault' && $('#q')) bindSearch();
   updateSyncLine();
 }
@@ -598,6 +671,93 @@ function confirmSheet(msg, onYes, yesLabel = 'Evet, sil'){
 /* ---------- Görünümler ---------- */
 const sortByTime = arr => [...arr].sort((a,b) => (a.time||'99').localeCompare(b.time||'99'));
 const isDone = w => w.doneOn === localDate();
+
+const DESK = matchMedia('(min-width: 960px)');
+const isDesk = () => DESK.matches;
+DESK.addEventListener('change', () => { if (DB && !$('#app').hidden) render(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#sheet').hidden) { closeSheet(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && DB) { e.preventDefault(); UI.tab = 'vault'; UI.vaultMode = 'pw'; render(); $('#q') && $('#q').focus(); }
+});
+function placeholder(t, s){ return `<div class="placeholder"><i>${t}</i>${s || ''}</div>`; }
+function pwDetail(p, pane){
+  const kv = (label, val, key, secret) => val ? `<div class="kv"><div class="t"><small>${label}</small><span class="${secret?'mono':''}" ${secret?'data-secret="1"':''}>${secret ? '••••••••••' : esc(val)}</span></div>
+    ${secret ? `<button class="iconbtn" data-a="pwReveal" data-id="${p.id}" aria-label="Göster" title="Göster">${svg('eye')}</button>` : ''}
+    <button class="iconbtn" data-a="pwCopy" data-id="${p.id}" data-k="${key}" aria-label="Kopyala" title="Kopyala">${svg('copy')}</button></div>` : '';
+  const body = `${kv('Kullanıcı adı / e-posta', p.user, 'user')}${kv('Şifre', p.pass, 'pass', true)}${kv('Site / uygulama', p.url, 'url')}
+    ${p.note ? `<div class="kv"><div class="t"><small>Not</small><span class="note-body">${esc(p.note)}</span></div></div>` : ''}
+    <p class="hint">Son değişiklik: ${p.updated ? new Date(p.updated).toLocaleString('tr-TR') : '—'}</p>`;
+  return pane
+    ? `<div class="ph"><div class="avatar" style="${tint(p.title)}">${esc((p.title||'?').slice(0,1).toLocaleUpperCase('tr'))}</div><h2>${esc(p.title)}</h2><button class="btn sm" data-a="pwEdit" data-id="${p.id}">Düzenle</button></div>${body}`
+    : `<h2>${esc(p.title)}</h2>${body}<button class="btn" data-a="pwEdit" data-id="${p.id}">Düzenle</button><button class="btn ghost" data-a="closeSheet">Kapat</button>`;
+}
+function cardDetail(c, pane){
+  const row = (label, key, val, secret) => val ? `<div class="kv"><div class="t"><small>${label}</small><span class="mono" ${secret?`data-secret="${key}"`:''}>${secret?'•••':esc(val)}</span></div>
+    ${secret?`<button class="iconbtn" data-a="cardReveal" data-id="${c.id}" data-k="${key}" aria-label="Göster" title="Göster">${svg('eye')}</button>`:''}
+    <button class="iconbtn" data-a="cardCopy" data-id="${c.id}" data-k="${key}" aria-label="Kopyala" title="Kopyala">${svg('copy')}</button></div>` : '';
+  const body = `<div style="margin:12px 0 6px">${cardFace(c).replace('<div class="num">', '<div class="num" id="ccNum">')}</div>
+    ${row('Kart numarası', 'number', fmtCard(c.number), true)}${row('Son kullanma', 'exp', c.exp)}${row('CVV', 'cvv', c.cvv, true)}${row('Kart sahibi', 'holder', c.holder)}
+    ${c.note ? `<div class="kv"><div class="t"><small>Not</small><span class="note-body">${esc(c.note)}</span></div></div>` : ''}`;
+  return pane
+    ? `<div class="ph"><h2>${esc(c.name)}</h2><button class="btn sm" data-a="cardEdit" data-id="${c.id}">Düzenle</button></div>${body}`
+    : `<h2>${esc(c.name)}</h2>${body}<button class="btn" data-a="cardEdit" data-id="${c.id}">Düzenle</button><button class="btn ghost" data-a="closeSheet">Kapat</button>`;
+}
+const DESK_VIEWS = {
+  home(){
+    const ti = todayIdx(), plan = sortByTime(DB.weekly[ti]), wo = DB.workouts[ti];
+    const doneCount = wo.filter(isDone).length;
+    return `<div class="cols2"><div>
+        <div class="sh">Bugün <button data-a="goProg" data-m="weekly">Haftayı gör</button></div>
+        ${plan.length ? `<div class="list">${timeline(plan, true)}</div>` : `<div class="list"><div class="empty"><i>Bugün boş.</i>Programında bugüne ait bir şey yok.</div></div>`}
+      </div><div>
+        <div class="sh">Antrenman ${wo.length ? `<span class="badge">${doneCount}/${wo.length}</span>` : `<button data-a="goProg" data-m="sport">Ekle</button>`}</div>
+        ${wo.length ? `<div class="list">${wo.map(w => workoutRow(w, ti)).join('')}</div>` : `<div class="list"><div class="empty"><i>Dinlenme günü.</i></div></div>`}
+      </div></div>`;
+  },
+  vault(){
+    const isP = UI.vaultMode !== 'cards';
+    const sel = isP ? findPw(UI.selPw) : DB.cards.find(c => c.id === UI.selCard);
+    return `<div class="split"><div class="pl">
+        <div class="seg"><button data-a="vaultMode" data-m="pw" class="${isP?'on':''}">Şifreler</button><button data-a="vaultMode" data-m="cards" class="${!isP?'on':''}">Kartlar</button></div>
+        ${isP ? `<div class="search">${svg('search')}<input class="input" id="q" type="search" placeholder="Ara   (Ctrl+K)" value="${esc(UI.q)}" autocomplete="off"></div>` : ''}
+        <div id="pwList">${isP ? pwList() : cardList()}</div>
+      </div><div class="pr">${sel ? (isP ? pwDetail(sel, true) : cardDetail(sel, true)) : placeholder(isP ? 'Bir şifre seç.' : 'Bir kart seç.', isP ? 'Aramak için <kbd>Ctrl</kbd> + <kbd>K</kbd>' : '')}</div></div>`;
+  },
+  program(){
+    const isW = UI.progMode === 'weekly', ti = todayIdx();
+    const mon = new Date(); mon.setDate(mon.getDate() - ti);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    const now = new Date(), nowS = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const cols = DS.map((n, i) => {
+      const d = new Date(mon); d.setDate(mon.getDate() + i);
+      const items = isW ? sortByTime(DB.weekly[i]) : DB.workouts[i];
+      const blocks = items.map(p => {
+        if (!isW){ const dn = isDone(p); const meta = [p.sets && p.reps ? `${p.sets} × ${p.reps}` : (p.sets ? `${p.sets} set` : p.reps || ''), p.weight ? `${p.weight} kg` : ''].filter(Boolean).join(' · ');
+          return `<div class="blk wo ${dn?'done':''}"><button class="check ${dn?'on':''}" data-a="sDone" data-id="${p.id}" data-d="${i}"></button><div data-a="sEdit" data-id="${p.id}" data-day="${i}" style="flex:1;min-width:0"><b>${esc(p.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div></div>`; }
+        const past = i === ti && p.time && (p.end || p.time) < nowS, cur = i === ti && p.time && p.time <= nowS && (!p.end || p.end > nowS);
+        return `<button class="blk ${past?'past':''} ${cur?'now':''}" data-a="wEdit" data-id="${p.id}" data-day="${i}"><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : 'Saat yok')}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
+      }).join('');
+      return `<div class="daycol ${i===ti?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${blocks}<button class="dayadd" data-a="${isW?'wAddDay':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
+    }).join('');
+    return `<div class="seg"><button data-a="progMode" data-m="weekly" class="${isW?'on':''}">Haftalık</button><button data-a="progMode" data-m="sport" class="${!isW?'on':''}">Spor</button></div>
+      <div class="weektitle">${mon.getDate()} ${MONTHS[mon.getMonth()]} – ${sun.getDate()} ${MONTHS[sun.getMonth()]}</div>
+      <div class="weekgrid">${cols}</div>`;
+  },
+  notes(){
+    const courses = [...DB.courses].sort((a,b) => a.name.localeCompare(b.name,'tr'));
+    const c = UI.course && DB.courses.find(x => x.id === UI.course);
+    const notes = c ? [...c.notes].sort((a,b) => (b.updated||0) - (a.updated||0)) : [];
+    return `<div class="split"><div class="pl">
+        <div class="list">${courses.length ? courses.map(k => `
+          <button class="item indent ${c && k.id===c.id ? 'sel' : ''}" data-a="courseOpen" data-id="${k.id}"><div class="avatar" style="${tint(k.name)}">${esc(k.name.slice(0,1).toLocaleUpperCase('tr'))}</div><div class="t"><b>${esc(k.name)}</b><small>${k.notes.length ? k.notes.length + ' not' : 'Not yok'}</small></div><span class="chev">›</span></button>`).join('')
+          : '<div class="empty"><i>Henüz ders yok.</i>Sağ üstteki + ile bir ders ekle.</div>'}</div>
+      </div><div class="pr">${c ? `<div class="ph"><h2>${esc(c.name)}</h2><button class="btn sm" data-a="courseEdit" data-id="${c.id}">Düzenle</button><button class="btn sm" data-a="noteAdd">+ Not</button></div>
+          ${notes.length ? `<div class="notegrid">${notes.map(n => `<button class="notecard" data-a="noteEdit" data-id="${n.id}"><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<p>${esc(n.body.slice(0,300))}</p>` : ''}<small>${shortDate(n.updated || n.created)}</small></button>`).join('')}</div>`
+            : placeholder('Henüz not yok.', '+ Not ile ilk notunu ekle.')}`
+        : placeholder('Bir ders seç.')}</div></div>`;
+  },
+  settings(){ return `<div class="settingswrap">${VIEWS.settings()}</div>`; },
+};
 
 const VIEWS = {
   home(){
@@ -699,7 +859,7 @@ function pwList(){
   const groups = new Map();
   list.forEach(p => { let k = (p.title||'#').charAt(0).toLocaleUpperCase('tr'); if (!/\p{L}/u.test(k)) k = '#'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
   return [...groups].map(([k, ps]) => `<div class="sh">${esc(k)}</div><div class="list">${ps.map(p => `
-    <button class="item indent" data-a="pwView" data-id="${p.id}"><div class="avatar" style="${tint(p.title)}">${esc((p.title||'?').slice(0,1).toLocaleUpperCase('tr'))}</div><div class="t"><b>${esc(p.title)}</b><small>${esc(p.user || p.url || '—')}</small></div><span class="chev">›</span></button>`).join('')}</div>`).join('');
+    <button class="item indent ${isDesk() && UI.selPw===p.id ? 'sel' : ''}" data-a="pwView" data-id="${p.id}"><div class="avatar" style="${tint(p.title)}">${esc((p.title||'?').slice(0,1).toLocaleUpperCase('tr'))}</div><div class="t"><b>${esc(p.title)}</b><small>${esc(p.user || p.url || '—')}</small></div><span class="chev">›</span></button>`).join('')}</div>`).join('');
 }
 function bindSearch(){
   const q = $('#q');
@@ -717,7 +877,7 @@ function cardFace(c, tagAttrs = ''){
 }
 function cardList(){
   if (!DB.cards.length) return '<div class="list" style="margin-top:12px"><div class="empty"><i>Cüzdan boş.</i>Sağ üstteki + ile kart ekle.</div></div>';
-  return `<div class="wallet" style="margin-top:12px">${[...DB.cards].sort((a,b)=>a.name.localeCompare(b.name,'tr')).map(c => cardFace(c, `data-a="cardView" data-id="${c.id}"`)).join('')}</div>`;
+  return `<div class="wallet" style="margin-top:12px">${[...DB.cards].sort((a,b)=>a.name.localeCompare(b.name,'tr')).map(c => cardFace(c, `data-a="cardView" data-id="${c.id}"`).replace('class="ccard"', `class="ccard ${isDesk() && UI.selCard===c.id ? 'sel' : ''}"`)).join('')}</div>`;
 }
 
 /* Keep notundan yapıştırılan metni kayıtlara ayırır (sadece bu cihazda) */
@@ -1032,7 +1192,7 @@ const A = {
     if (UI.tab === 'program') return UI.progMode === 'weekly'
       ? menuSheet(DAYS[UI.day], [['wAdd','plus','Plan ekle'], ['progBulk','paste','Metinden toplu ekle'], ['progPhoto','camera','Fotoğraftan ekle','Program tablonun fotoğrafı']])
       : menuSheet(DAYS[UI.day], [['sAdd','dumbbell','Egzersiz ekle'], ...(DB.workouts[UI.day].length ? [['sCopy','copy','Bu günü başka güne kopyala']] : [])]);
-    if (UI.tab === 'notes') return UI.course ? A.noteAdd() : A.courseAdd();
+    if (UI.tab === 'notes') return isDesk() ? menuSheet('Ekle', [['courseAdd','book','Ders ekle'], ...(UI.course ? [['noteAdd','plus','Yeni not', (DB.courses.find(c => c.id === UI.course)||{}).name]] : [])]) : (UI.course ? A.noteAdd() : A.courseAdd());
   },
   closeSheet: () => closeSheet(),
   sheetDelete: () => { const f = sheetExtra.onDelete; closeSheet(); confirmSheet('Bu kayıt kalıcı olarak silinecek.', f); },
@@ -1045,50 +1205,29 @@ const A = {
   pwAdd: () => pwForm(),
   pwView: d => {
     const p = findPw(d.id); if (!p) return;
-    sheetExtra.id = p.id;
-    const kv = (label, val, key, secret) => val ? `<div class="kv"><div class="t"><small>${label}</small><span class="${secret?'mono':''}" ${secret?'data-secret="1"':''}>${secret ? '••••••••••' : esc(val)}</span></div>
-      ${secret ? `<button class="iconbtn" data-a="pwReveal" aria-label="Göster">${svg('eye')}</button>` : ''}
-      <button class="iconbtn" data-a="pwCopy" data-k="${key}" aria-label="Kopyala">${svg('copy')}</button></div>` : '';
-    openSheet(`<h2>${esc(p.title)}</h2>
-      ${kv('Kullanıcı adı / e-posta', p.user, 'user')}
-      ${kv('Şifre', p.pass, 'pass', true)}
-      ${kv('Site / uygulama', p.url, 'url')}
-      ${p.note ? `<div class="kv"><div class="t"><small>Not</small><span class="note-body">${esc(p.note)}</span></div></div>` : ''}
-      <p class="hint">Son değişiklik: ${new Date(p.updated).toLocaleString('tr-TR')}</p>
-      <button class="btn" data-a="pwEdit">Düzenle</button>
-      <button class="btn ghost" data-a="closeSheet">Kapat</button>`);
+    if (isDesk()){ UI.selPw = p.id; render(); return; }
+    openSheet(pwDetail(p, false));
   },
-  pwReveal: (d, el) => { const s = el.closest('.kv').querySelector('[data-secret]'); const p = findPw(sheetExtra.id); s.textContent = s.textContent.startsWith('•') ? p.pass : '••••••••••'; },
-  pwCopy: d => { const p = findPw(sheetExtra.id); copy(p[d.k], d.k === 'pass' ? 'Şifre kopyalandı' : 'Kopyalandı'); },
-  pwEdit: () => { const id = sheetExtra.id; closeSheet(); pwForm(findPw(id)); },
+  pwReveal: (d, el) => { const s = el.closest('.kv').querySelector('[data-secret]'); const p = findPw(d.id); s.textContent = s.textContent.startsWith('•') ? p.pass : '••••••••••'; },
+  pwCopy: d => { const p = findPw(d.id); copy(p[d.k], d.k === 'pass' ? 'Şifre kopyalandı' : 'Kopyalandı'); },
+  pwEdit: d => { closeSheet(); pwForm(findPw(d.id)); },
   vaultMode: d => { UI.vaultMode = d.m === 'cards' ? 'cards' : 'pw'; render(); },
 
   /* Kartlar */
   cardAdd: () => cardForm(),
   cardView: d => {
     const c = DB.cards.find(x => x.id === d.id); if (!c) return;
-    sheetExtra.id = c.id;
-    const row = (label, key, val, secret) => val ? `<div class="kv"><div class="t"><small>${label}</small><span class="mono" ${secret?`data-secret="${key}"`:''}>${secret?'•••':esc(val)}</span></div>
-      ${secret?`<button class="iconbtn" data-a="cardReveal" data-k="${key}" aria-label="Göster">${svg('eye')}</button>`:''}
-      <button class="iconbtn" data-a="cardCopy" data-k="${key}" aria-label="Kopyala">${svg('copy')}</button></div>` : '';
-    openSheet(`<h2>${esc(c.name)}</h2>
-      <div style="margin:12px 0 6px">${cardFace(c).replace('<div class="num">', '<div class="num" id="ccNum">')}</div>
-      ${row('Kart numarası', 'number', fmtCard(c.number), true)}
-      ${row('Son kullanma', 'exp', c.exp)}
-      ${row('CVV', 'cvv', c.cvv, true)}
-      ${row('Kart sahibi', 'holder', c.holder)}
-      ${c.note ? `<div class="kv"><div class="t"><small>Not</small><span class="note-body">${esc(c.note)}</span></div></div>` : ''}
-      <button class="btn" data-a="cardEdit">Düzenle</button>
-      <button class="btn ghost" data-a="closeSheet">Kapat</button>`);
+    if (isDesk()){ UI.selCard = c.id; render(); return; }
+    openSheet(cardDetail(c, false));
   },
   cardReveal: (d, el) => {
-    const c = DB.cards.find(x => x.id === sheetExtra.id); const s = el.closest('.kv').querySelector('[data-secret]');
+    const c = DB.cards.find(x => x.id === d.id); const s = el.closest('.kv').querySelector('[data-secret]');
     const hidden = s.textContent.startsWith('•');
     s.textContent = hidden ? (d.k === 'number' ? fmtCard(c.number) : c[d.k]) : '•••';
     if (d.k === 'number') $('#ccNum').textContent = hidden ? fmtCard(c.number) : '•••• ' + last4(c.number);
   },
-  cardCopy: d => { const c = DB.cards.find(x => x.id === sheetExtra.id); copy(d.k === 'number' ? digitsOnly(c.number) : c[d.k]); },
-  cardEdit: () => { const id = sheetExtra.id; closeSheet(); cardForm(DB.cards.find(x => x.id === id)); },
+  cardCopy: d => { const c = DB.cards.find(x => x.id === d.id); copy(d.k === 'number' ? digitsOnly(c.number) : c[d.k]); },
+  cardEdit: d => { closeSheet(); cardForm(DB.cards.find(x => x.id === d.id)); },
 
   /* Toplu ekle */
   bulk: () => openSheet(`<h2>Toplu ekle</h2>
@@ -1130,9 +1269,11 @@ const A = {
     sel.forEach(({day, sel:_, ...x}) => DB.weekly[day].push({id:uid(), ...x}));
     closeSheet(); persist(); render(); toast(`${sel.length} plan eklendi`);
   },
-  wEdit: d => weeklyForm(DB.weekly[UI.day].find(x => x.id === d.id)),
+  wEdit: d => { if (d.day !== undefined) UI.day = +d.day; weeklyForm(DB.weekly[UI.day].find(x => x.id === d.id)); },
+  wAddDay: d => { UI.day = +d.day; weeklyForm(); },
+  sAddDay: d => { UI.day = +d.day; workoutForm(); },
   sAdd: () => workoutForm(),
-  sEdit: d => workoutForm(DB.workouts[UI.day].find(x => x.id === d.id)),
+  sEdit: d => { if (d.day !== undefined) UI.day = +d.day; workoutForm(DB.workouts[UI.day].find(x => x.id === d.id)); },
   sDone: d => { const w = DB.workouts[+d.d].find(x => x.id === d.id); w.doneOn = isDone(w) ? null : localDate(); persist(); render(); },
   sCopy: () => formSheet({
     title: `${DAYS[UI.day]} antrenmanını kopyala`,
@@ -1144,7 +1285,7 @@ const A = {
   /* Notlar */
   courseAdd: () => courseForm(),
   courseEdit: d => courseForm(DB.courses.find(c => c.id === d.id)),
-  courseOpen: d => { UI.course = d.id; render(); scrollTo(0,0); },
+  courseOpen: d => { UI.course = d.id; render(); if (!isDesk()) scrollTo(0,0); },
   courseBack: () => { UI.course = null; render(); },
   noteAdd: () => noteForm(),
   noteEdit: d => noteForm(DB.courses.find(c => c.id === UI.course).notes.find(n => n.id === d.id)),
@@ -1279,18 +1420,18 @@ function pwForm(p){
 function weeklyForm(it){
   const day = UI.day;
   formSheet({
-    title: it ? 'Planı düzenle' : `${DAYS[day]} için plan`,
+    title: it ? 'Planı düzenle' : 'Yeni plan',
     fields: [
       {name:'time', label:'Başlangıç', type:'time', value:it?.time},
       {name:'end', label:'Bitiş (isteğe bağlı)', type:'time', value:it?.end},
       {name:'title', label:'Ne yapılacak?', value:it?.title, placeholder:'Örn. Makro İktisat dersi'},
       {name:'note', label:'Not (isteğe bağlı)', value:it?.note, placeholder:'Örn. B-204'},
-      ...(it ? [] : [{name:'repeat', label:'Tekrar', type:'select', value:'no', options:[['no','Sadece bu gün'],['weekdays','Hafta içi her gün'],['all','Her gün']]}]),
+      ...(it ? [] : [{name:'day', label:'Gün', type:'select', value:day, options:DAYS.map((n,i) => [i,n])}, {name:'repeat', label:'Tekrar', type:'select', value:'no', options:[['no','Sadece bu gün'],['weekdays','Hafta içi her gün'],['all','Her gün']]}]),
     ],
     onSave: v => {
       if (!v.title) { toast('Başlık gerekli'); return false; }
       if (it) { Object.assign(it, {time:v.time, end:v.end, title:v.title, note:v.note}); return; }
-      const days = v.repeat === 'weekdays' ? [0,1,2,3,4] : v.repeat === 'all' ? [0,1,2,3,4,5,6] : [day];
+      const days = v.repeat === 'weekdays' ? [0,1,2,3,4] : v.repeat === 'all' ? [0,1,2,3,4,5,6] : [+v.day];
       days.forEach(i => DB.weekly[i].push({id:uid(), time:v.time, end:v.end, title:v.title, note:v.note}));
     },
     onDelete: it && (() => { DB.weekly[day] = DB.weekly[day].filter(x => x.id !== it.id); }),
@@ -1299,8 +1440,9 @@ function weeklyForm(it){
 function workoutForm(w){
   const day = UI.day;
   formSheet({
-    title: w ? 'Egzersizi düzenle' : `${DAYS[day]} için egzersiz`,
+    title: w ? 'Egzersizi düzenle' : 'Yeni egzersiz',
     fields: [
+      ...(w ? [] : [{name:'day', label:'Gün', type:'select', value:day, options:DAYS.map((n,i) => [i,n])}]),
       {name:'name', label:'Egzersiz', value:w?.name, placeholder:'Örn. Bench Press'},
       {name:'sets', label:'Set', type:'number', inputmode:'numeric', value:w?.sets, placeholder:'4'},
       {name:'reps', label:'Tekrar / süre', value:w?.reps, placeholder:'10 veya 30 sn'},
@@ -1309,7 +1451,8 @@ function workoutForm(w){
     ],
     onSave: v => {
       if (!v.name) { toast('Egzersiz adı gerekli'); return false; }
-      if (w) Object.assign(w, v); else DB.workouts[day].push({id:uid(), ...v, doneOn:null});
+      const {day: dd, ...rest} = v;
+      if (w) Object.assign(w, rest); else DB.workouts[+dd].push({id:uid(), ...rest, doneOn:null});
     },
     onDelete: w && (() => { DB.workouts[day] = DB.workouts[day].filter(x => x.id !== w.id); }),
   });
