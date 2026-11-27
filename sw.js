@@ -1,9 +1,11 @@
 // IYF service worker: uygulama dosyalarını önbelleğe alır, internet olmadan da açılır.
-const CACHE = 'iyf-v12';
+const CACHE = 'iyf-v13';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(u => new Request(u, {cache:'reload'}))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -13,17 +15,16 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Önce ağ (güncellemeler gelsin), olmazsa önbellek.
+// Her zaman önce ağ (tarayıcı önbelleğini atlayarak), internet yoksa kayıtlı kopya.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).origin !== location.origin) return;   // GitHub senkron isteklerine dokunma
+  if (new URL(e.request.url).origin !== location.origin) return;   // GitHub / yapay zekâ isteklerine dokunma
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, {cache:'no-store'})
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        if (res.ok){ const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return res;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+      .catch(() => caches.match(e.request, {ignoreSearch:true}).then(r => r || caches.match('./index.html')))
   );
 });
