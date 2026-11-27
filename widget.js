@@ -42,7 +42,7 @@ function build(data){
   const w = new ListWidget();
   const g = new LinearGradient(); g.colors = [new Color(C.bg1), new Color(C.bg2)]; g.locations = [0, 1]; w.backgroundGradient = g;
   w.setPadding(14, 16, 12, 16);
-  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
 
   const R = (k, s) => (typeof Font[k] === "function" ? Font[k](s) : Font.boldSystemFont(s));
   const head = w.addStack(); head.bottomAlignContent(); head.spacing = 6;
