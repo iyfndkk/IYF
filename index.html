@@ -127,13 +127,14 @@ nav button.on{color:var(--accent);background:rgba(134,219,166,.09)}
 
 /* Zaman çizelgesi */
 .tl{padding:4px 0}
-.tl .ev{display:grid;grid-template-columns:54px 18px 1fr auto;align-items:start;width:100%;text-align:left;padding:10px 12px 10px 10px;border-radius:14px;transition:background .12s}
+.tl .ev{display:grid;grid-template-columns:54px 30px 1fr auto;align-items:start;width:100%;text-align:left;padding:10px 12px 10px 10px;border-radius:14px;transition:background .12s}
 .tl .ev:active{background:var(--bg3)}
 .tl .tm{font-variant-numeric:tabular-nums;font-weight:600;font-size:15px;line-height:1.35}
 .tl .tm small{display:block;color:var(--faint);font-weight:500;font-size:12px}
 .tl .rail{position:relative;align-self:stretch;display:flex;justify-content:center}
 .tl .rail::before{content:"";position:absolute;top:0;bottom:-20px;width:1px;background:var(--line2)}
 .tl .ev:last-child .rail::before{display:none}
+.tl .rail i,.tl .rail .pchk{z-index:1}
 .tl .rail i{width:9px;height:9px;border-radius:50%;background:var(--bg);border:2px solid var(--accent);margin-top:6px;position:relative}
 .tl .ev.now .rail i{background:var(--accent);box-shadow:0 0 0 4px rgba(134,219,166,.15)}
 .tl .ev.past{opacity:.5}
@@ -257,6 +258,21 @@ nav .brand,nav .navfoot{display:none}
 .wknav .today-link{width:auto;padding:0 12px;font-size:13px;color:var(--accent);border-radius:999px;margin-left:auto}
 .once{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--faint);border:1px solid var(--line2);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:2px}
 .blk.ev1{border-left-color:#c9a45c}
+.pchk{width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);background:var(--bg2);display:grid;place-items:center;position:relative;margin-top:3px;cursor:pointer;flex:none;transition:all .15s}
+.pchk.on{background:var(--ok);border-color:var(--ok)}
+.pchk.on::after{content:"";width:5px;height:10px;border:solid var(--ink);border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.tl .ev.done .bd,.tl .ev.done .tm{opacity:.42}
+.tl .ev.done .bd b{text-decoration:line-through;text-decoration-color:var(--muted)}
+.blk{position:relative}
+.blk .pchk{position:absolute;top:7px;right:7px;width:18px;height:18px;margin:0;border-width:1.5px}
+.blk .pchk.on::after{width:4px;height:8px;border-width:0 2px 2px 0}
+.blk.done{opacity:.45}.blk.done b{text-decoration:line-through}
+.blk:not(.wo){padding-right:30px}
+.catsw{display:flex;gap:4px;justify-content:flex-end;margin:10px 2px -6px;font-size:12.5px}
+.catsw button{color:var(--faint);padding:3px 8px;border-radius:999px}
+.catsw button.on{color:var(--accent);background:rgba(134,219,166,.09)}
+.chg{font-size:12.5px;color:var(--muted);margin-top:2px}
+.chg s{color:var(--faint)}
 </style>
 </head>
 <body>
@@ -843,7 +859,8 @@ const DESK_VIEWS = {
         if (!isW){ const dn = isDone(p); const meta = [p.sets && p.reps ? `${p.sets} × ${p.reps}` : (p.sets ? `${p.sets} set` : p.reps || ''), p.weight ? `${p.weight} kg` : ''].filter(Boolean).join(' · ');
           return `<div class="blk wo ${dn?'done':''}"><button class="check ${dn?'on':''}" data-a="sDone" data-id="${p.id}" data-d="${i}"></button><div data-a="sEdit" data-id="${p.id}" data-day="${i}" style="flex:1;min-width:0"><b>${esc(p.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div></div>`; }
         const tc = isTodayCol(i), past = tc && p.time && (p.end || p.time) < nowS, cur = tc && p.time && p.time <= nowS && (!p.end || p.end > nowS);
-        return `<button class="blk ${past?'past':''} ${cur?'now':''} ${p.date?'ev1':''}" data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-day="${i}"><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : (p.date ? 'Tek seferlik' : 'Saat yok'))}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
+        const ds = localDate(d), dn = isPDone(p, ds);
+        return `<button class="blk ${past && !dn?'past':''} ${cur?'now':''} ${p.date?'ev1':''} ${dn?'done':''}" data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-day="${i}"><span class="pchk ${dn?'on':''}" data-a="pDone" data-id="${p.id}" data-ds="${ds}" title="Yapıldı"></span><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : (p.date ? 'Tek seferlik' : 'Saat yok'))}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
       }).join('');
       return `<div class="daycol ${isTodayCol(i)?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${blocks}<button class="dayadd" data-a="${isW?'dayMenu':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
     }).join('');
@@ -898,7 +915,7 @@ const VIEWS = {
       ${isW ? weekNav() : ''}
       <div class="week">${week}</div>
       <div class="sh">${DAYS[UI.day]}${isW ? ' · ' + dateOf(UI.day).getDate() + ' ' + MONTHS[dateOf(UI.day).getMonth()] : ''}${!isW && items.length ? `<span class="badge">${doneCount}/${items.length}</span>` : ''}</div>
-      ${items.length ? `<div class="list">${isW ? timeline(items, isTodayCol(UI.day), true) : items.map(it => workoutRow(it, UI.day, true)).join('')}</div>`
+      ${items.length ? `<div class="list">${isW ? timeline(items, isTodayCol(UI.day), true, localDate(dateOf(UI.day))) : items.map(it => workoutRow(it, UI.day, true)).join('')}</div>`
         : `<div class="list"><div class="empty"><i>${isW ? 'Boş bir gün.' : 'Dinlenme günü.'}</i>Eklemek için sağ üstteki + düğmesine bas.</div></div>`}`;
   },
 
@@ -951,14 +968,58 @@ const VIEWS = {
 
 const shortDate = t => { if (!t) return ''; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) : `${d.getDate()} ${MONTHS[d.getMonth()].slice(0,3)}`; };
 function tint(s){ let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const hue = 135 + (h % 45); return `background:hsl(${hue} 32% 22%);color:hsl(${hue} 55% 82%)`; }
-function timeline(items, isToday, editable){
+/* ---------- Program: yapıldı işareti ---------- */
+const isPDone = (p, ds) => p.date ? !!p.done : !!(p.doneDates && p.doneDates[ds]);
+function togglePDone(id, ds){
+  const ev = DB.events.find(e => e.id === id);
+  if (ev){ ev.done = !ev.done; return; }
+  for (const day of DB.weekly){ const w = day.find(x => x.id === id); if (w){
+    const m = {...(w.doneDates || {})};
+    if (m[ds]) delete m[ds]; else m[ds] = 1;
+    const cut = localDate(new Date(Date.now() - 60 * 86400000));
+    for (const k of Object.keys(m)) if (k < cut) delete m[k];
+    w.doneDates = m; return; } }
+}
+
+/* ---------- Şifre kategorileri + yapay zekâ ile düzenleme ---------- */
+const CATS = ['Sosyal medya','E-posta','Banka & finans','Alışveriş','Eğlence & oyun','Okul & devlet','İş & üretkenlik','Diğer'];
+async function aiClassify(list){
+  const out = [];
+  for (let i = 0; i < list.length; i += 80){
+    const chunk = list.slice(i, i + 80).map((p, k) => ({i:i + k, title:p.title || '', url:p.url || ''}));
+    const prompt = `Aşağıda bir şifre yöneticisindeki kayıtların SADECE başlıkları ve site adresleri var (şifre ve kullanıcı adı yok). Her kayıt için:
+- title: hizmetin doğru, düzgün yazılmış marka adı (örn. "insta" → "Instagram", "ziraat" → "Ziraat Bankası", "edevlet" → "e-Devlet"). Ne olduğu anlaşılmıyorsa olduğu gibi bırak.
+- url: hizmetin ana alan adı (örn. "instagram.com", "ziraatbank.com.tr", "turkiye.gov.tr"). Emin değilsen "".
+- category: şunlardan biri: ${CATS.map(c => '"' + c + '"').join(', ')}.
+Türkiye'deki hizmetleri Türkiye alan adlarıyla ver. Sadece şu JSON'u döndür: {"items":[{"i":0,"title":"","url":"","category":""}]}
+Kayıtlar:
+${JSON.stringify(chunk)}`;
+    const j = await anthropic('/v1/messages', {method:'POST', body:JSON.stringify({model:AI.model, max_tokens:4000, messages:[{role:'user', content:prompt}]})});
+    const txt = (j.content || []).map(c => c.text || '').join('');
+    const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yapay zekâ cevabı okunamadı');
+    out.push(...(JSON.parse(m[0]).items || []));
+  }
+  return out;
+}
+function clsPreview(){
+  const st = sheetExtra.cls, sel = st.filter(x => x.sel).length;
+  openSheet(`<h2>Önerilen düzenleme</h2><p class="hint">${st.length} kayıt için öneri var. İstemediklerinin işaretini kaldır.</p>
+    <div class="list" style="margin-top:12px">${st.map((x, i) => `
+      <div class="bulkrow"><button class="check ${x.sel?'on':''}" data-a="clsToggle" data-i="${i}" aria-label="Seç"></button>
+      <div class="t" style="flex:1;min-width:0"><b style="display:block"><span class="tag">${esc(x.category)}</span> ${esc(x.title)}</b>
+      <div class="chg">${x.oldTitle !== x.title ? `<s>${esc(x.oldTitle)}</s> → ${esc(x.title)} · ` : ''}${x.url ? esc(x.url) : 'site yok'}${x.oldUrl && x.oldUrl !== x.url ? ` <s>${esc(x.oldUrl)}</s>` : ''}</div></div></div>`).join('')}</div>
+    <button class="btn" data-a="clsSave" ${sel?'':'disabled'}>Uygula (${sel})</button>
+    <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
+}
+
+function timeline(items, isToday, editable, ds = localDate()){
   const now = new Date(), nowS = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   return `<div class="tl">${items.map(p => {
     const end = p.end || p.time, past = isToday && p.time && end < nowS, cur = isToday && p.time && p.time <= nowS && (!p.end || p.end > nowS);
-    const tag = editable ? 'button' : 'div';
-    return `<${tag} class="ev ${past?'past':''} ${cur?'now':''}" ${editable?`data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}"`:''}>
+    const tag = editable ? 'button' : 'div', dn = isPDone(p, ds);
+    return `<${tag} class="ev ${past && !dn?'past':''} ${cur?'now':''} ${dn?'done':''}" ${editable?`data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}"`:''}>
       <div class="tm">${esc(p.time || '—')}${p.end ? `<small>${esc(p.end)}</small>` : ''}</div>
-      <div class="rail"><i></i></div>
+      <div class="rail"><span class="pchk ${dn?'on':''}" data-a="pDone" data-id="${p.id}" data-ds="${ds}" role="checkbox" aria-checked="${dn}" title="Yapıldı"></span></div>
       <div class="bd"><b>${esc(p.title)}${p.date ? '<span class="once">TEK</span>' : ''}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
       ${editable ? '<span class="chev" style="align-self:center">›</span>' : '<span></span>'}
     </${tag}>`; }).join('')}</div>`;
@@ -970,9 +1031,13 @@ function pwList(){
     .filter(p => !q || [p.title,p.user,p.url].some(x => (x||'').toLocaleLowerCase('tr').includes(q)))
     .sort((a,b) => a.title.localeCompare(b.title, 'tr'));
   if (!list.length) return `<div class="list" style="margin-top:12px"><div class="empty">${q ? '<i>Sonuç yok.</i>' : '<i>Kasa boş.</i>Sağ üstteki + ile şifre ekle ya da Keep\'ten toplu aktar.'}</div></div>`;
+  const hasCat = DB.passwords.some(p => p.category);
+  const mode = hasCat ? (UI.pwGroup || 'cat') : 'az';
   const groups = new Map();
-  list.forEach(p => { let k = (p.title||'#').charAt(0).toLocaleUpperCase('tr'); if (!/\p{L}/u.test(k)) k = '#'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
-  return [...groups].map(([k, ps]) => `<div class="sh">${esc(k)}</div><div class="list">${ps.map(p => `
+  if (mode === 'cat'){ CATS.forEach(c => groups.set(c, [])); groups.set('Kategorisiz', []); list.forEach(p => groups.get(CATS.includes(p.category) ? p.category : 'Kategorisiz').push(p)); for (const [k, v] of [...groups]) if (!v.length) groups.delete(k); }
+  else list.forEach(p => { let k = (p.title||'#').charAt(0).toLocaleUpperCase('tr'); if (!/\p{L}/u.test(k)) k = '#'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  const sw = hasCat ? `<div class="catsw"><button data-a="pwGroup" data-m="cat" class="${mode==='cat'?'on':''}">Kategori</button><button data-a="pwGroup" data-m="az" class="${mode==='az'?'on':''}">A–Z</button></div>` : '';
+  return sw + [...groups].map(([k, ps]) => `<div class="sh">${esc(k)}</div><div class="list">${ps.map(p => `
     <button class="item indent ${isDesk() && UI.selPw===p.id ? 'sel' : ''}" data-a="pwView" data-id="${p.id}"><div class="avatar" style="${tint(p.title)}">${esc((p.title||'?').slice(0,1).toLocaleUpperCase('tr'))}</div><div class="t"><b>${esc(p.title)}</b><small>${esc(p.user || p.url || '—')}</small></div><span class="chev">›</span></button>`).join('')}</div>`).join('');
 }
 function bindSearch(){
@@ -1012,26 +1077,55 @@ function nameFromUrl(u){
 function splitKV(l){ const m = l.match(/^([^:=]{1,30}?)\s*[:=]\s*(.*)$/); return m && m[2].trim() ? [m[1].trim(), m[2].trim()] : null; }
 function cat(k){ return RX.pass.test(k) ? 'pass' : RX.user.test(k) ? 'user' : RX.url.test(k) ? 'url' : RX.title.test(k) ? 'title' : null; }
 
-function parseCard(lines){
-  const joined = lines.join('\n');
-  const m = joined.match(/(?:\d[ -]?){14,18}\d/);
-  if (!m) return null;
-  const number = digitsOnly(m[0]);
-  if (number.length < 15 || number.length > 19) return null;
-  let rest = joined.slice(0, m.index) + ' \n ' + joined.slice(m.index + m[0].length);
-  // Son kullanma: 12/28, 12.2028, 12-28 ya da "SKT 1228"
+function luhn(n){ let s = 0, alt = false; for (let i = n.length - 1; i >= 0; i--){ let d = +n[i]; if (alt){ d *= 2; if (d > 9) d -= 9; } s += d; alt = !alt; } return s % 10 === 0; }
+function findCardNum(text){
+  const pats = [/\b\d{4}([ -])\d{4}\1\d{4}\1\d{4}\b/, /\b\d{4}([ -])\d{6}\1\d{5}\b/, /\b\d{15,19}\b/, /(?:\d[ -]?){15}\d/];
+  for (const re of pats){
+    const m = text.match(re); if (!m) continue;
+    let raw = m[0], num = digitsOnly(raw);
+    if (num.length > 16 && luhn(num.slice(0,16)) && !luhn(num)){ raw = raw.slice(0, 16); num = num.slice(0, 16); }
+    if (num.length >= 15 && num.length <= 19) return {index:m.index, raw, number:num};
+  }
+  return null;
+}
+const CARD_LABEL = /^(kart\s*)?(no|numara\w*|number|cvv|cvc|cv2|skt|stt|son\s*kul|güvenlik|guvenlik|sahibi|kart sahibi|isim|exp)/i;
+function cardFromGroup(g){
+  const text = g.lines.join('\n');
+  const h = findCardNum(text);
+  let rest = text.slice(0, h.index) + ' \n ' + text.slice(h.index + h.raw.length);
   let exp = '';
-  const e1 = rest.match(/\b(0[1-9]|1[0-2])\s*[\/.\-]\s*(20\d{2}|\d{2})\b/);
-  const e2 = rest.match(/(?:skt|son\s*kul\w*|exp\w*|geçerlilik|gecerlilik)\D{0,6}(0[1-9]|1[0-2])\s*(20\d{2}|\d{2})\b/i);
-  const em = e1 || e2;
-  if (em){ exp = `${em[1]}/${em[2].slice(-2)}`; rest = rest.replace(em[0], ' '); }
-  // CVV: etiketli ya da tek başına duran 3-4 haneli sayı
-  let cvv = ((rest.match(/(?:cvv2?|cvc2?|cv2|güvenlik|guvenlik|arka|kod)\D{0,12}?(\d{3,4})\b/i) || [])[1]) || '';
-  if (!cvv){ const lone = rest.match(/(?:^|[^\d\/.\-])(\d{3,4})(?![\d\/.\-])/); if (lone && !/^20\d{2}$/.test(lone[1])) cvv = lone[1]; }
+  const tries = [
+    /(?:skt|stt|son\s*kul\w*(?:\s*tarihi)?|exp\w*|geçerlilik\w*|gecerlilik\w*|valid\w*)\D{0,8}?(0[1-9]|1[0-2])\s*[\/.\- ]?\s*(20\d{2}|\d{2})(?!\d)/i,
+    /\b(0[1-9]|1[0-2])\s*[\/.\-]\s*(20\d{2}|\d{2})(?!\d)/,
+    /(?:^|[^\d])(0[1-9]|1[0-2]) (2\d)(?![\d])/m,
+    /(?:^|[^\d])(0[1-9]|1[0-2])(2\d)(?!\d)/m,
+  ];
+  for (const re of tries){ const m = rest.match(re); if (m){ exp = `${m[1]}/${m[2].slice(-2)}`; rest = rest.replace(m[0], m[0].replace(/\d/g, ' ')); break; } }
+  let cvv = (rest.match(/(?:cvv2?|cvc2?|cv2|güvenlik(?:\s*kodu)?|guvenlik(?:\s*kodu)?|gk|arka(?:\s*\w+)?|kod)\D{0,12}?(\d{3,4})(?!\d)/i) || [])[1] || '';
+  if (!cvv){ const lone = rest.match(/(?:^|[^\d\/.\-])(\d{3})(?![\d\/.\-])/m) || rest.match(/(?:^|[^\d\/.\-])(\d{4})(?![\d\/.\-])/m); if (lone && !/^20\d{2}$/.test(lone[1])) cvv = lone[1]; }
   const holder = ((rest.match(/(?:sahibi|isim|ad soyad|name)\s*[:=]?\s*([A-Za-zÇĞİÖŞÜçğıöşü .]{3,40})/i) || [])[1] || '').trim();
-  const prefix = joined.slice(0, m.index).split('\n').pop().replace(/(kart\s*)?(no|numarası|numarasi|number)?\s*[:=\-]*\s*$/i,'').trim();
-  const nameLine = lines.find(l => !/\d{3,}/.test(l) && !/^(cvv|cvc|skt|son)/i.test(l) && !/sahibi/i.test(l)) || prefix || 'Kart';
-  return {kind:'card', name:nameLine.replace(/[:=]\s*$/,'').trim() || prefix || 'Kart', holder, number, exp, cvv, note:''};
+  const prefix = text.slice(0, h.index).split('\n').pop().replace(/(kart\s*)?(no|numarası|numarasi|number)?\s*[:=\-,]*\s*$/i,'').trim();
+  const nameLine = g.lines.find(l => !/\d{3,}/.test(l) && !CARD_LABEL.test(l.trim()));
+  const name = (nameLine || prefix || 'Kart').replace(/[:=,]\s*$/,'').trim();
+  return {kind:'card', name: name || 'Kart', holder, number:h.number, exp, cvv, note:''};
+}
+function parseCards(lines){
+  const hits = lines.map(l => findCardNum(l));
+  if (!hits.some(Boolean)) return null;
+  const groups = []; let cur = null;
+  lines.forEach((l, i) => {
+    if (hits[i]){
+      if (cur && cur.has){
+        const moved = [];
+        while (cur.lines.length && !/\d/.test(cur.lines[cur.lines.length - 1]) && !CARD_LABEL.test(cur.lines[cur.lines.length - 1])) moved.unshift(cur.lines.pop());
+        groups.push(cur); cur = {lines:moved, has:false};
+      }
+      if (!cur) cur = {lines:[], has:false};
+      cur.lines.push(l); cur.has = true;
+    } else { if (!cur) cur = {lines:[], has:false}; cur.lines.push(l); }
+  });
+  if (cur) groups.push(cur);
+  return groups.filter(g => g.has).map(cardFromGroup);
 }
 
 function finishPw(r){
@@ -1046,8 +1140,8 @@ function parseBulk(text){
   const blocks = text.replace(/\r/g,'').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length);
   const out = [];
   for (const lines of blocks){
-    const card = parseCard(lines);
-    if (card){ out.push(card); continue; }
+    const cards = parseCards(lines);
+    if (cards){ out.push(...cards); continue; }
     const kvs = lines.map(splitKV);
     // Her satır "Instagram: şifre" gibiyse: her satır ayrı kayıt
     if (lines.length > 1 && kvs.every(kv => kv && !cat(kv[0]))){
@@ -1312,7 +1406,7 @@ const A = {
   addMenu: () => {
     if (UI.tab === 'vault') return UI.vaultMode === 'cards'
       ? menuSheet('Ekle', [['cardAdd','card','Yeni kart'], ['bulk','paste','Toplu ekle','Keep notunu yapıştır']])
-      : menuSheet('Ekle', [['pwAdd','key','Yeni şifre'], ['bulk','paste','Toplu ekle','Keep notunu yapıştır']]);
+      : menuSheet('Ekle', [['pwAdd','key','Yeni şifre'], ['bulk','paste','Toplu ekle','Keep notunu yapıştır'], ['aiTidy','dice','Yapay zekâ ile düzenle','Başlık, site ve kategori']]);
     if (UI.tab === 'program') return UI.progMode === 'weekly'
       ? menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik iş'], ['wAdd','copy','Haftalık plan ekle','Her hafta tekrar eder'], ['progPhoto','camera','Fotoğraftan ekle', AI ? 'Yapay zekâ okur' : 'Ajanda ya da program fotoğrafı'], ['progBulk','paste','Metinden toplu ekle']])
       : menuSheet(DAYS[UI.day], [['sAdd','dumbbell','Egzersiz ekle'], ...(DB.workouts[UI.day].length ? [['sCopy','copy','Bu günü başka güne kopyala']] : [])]);
@@ -1397,6 +1491,35 @@ const A = {
   wAddDay: d => { UI.day = +d.day; weeklyForm(); },
   dayMenu: d => { UI.day = +d.day; menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik'], ['wAdd','copy','Her hafta tekrar eden','Haftalık programa']]); },
   eAdd: () => eventForm(),
+  pDone: d => { togglePDone(d.id, d.ds); persist(); render(); },
+  pwGroup: d => { UI.pwGroup = d.m; $('#pwList').innerHTML = pwList(); },
+  aiTidy: () => {
+    if (!AI) return menuSheet('Yapay zekâ kapalı', [['aiSetup','key','API anahtarı ekle','Ayarlar > Yapay zekâ']]);
+    if (!DB.passwords.length) return toast('Kasa boş');
+    openSheet(`<h2>Yapay zekâ ile düzenle</h2>
+      <p class="hint">Kayıtların başlıkları düzeltilir, eksik site adresleri doldurulur ve kategorilere ayrılır. Yapay zekâya <b>sadece başlıklar ve site adresleri</b> gönderilir; şifreler, kullanıcı adları ve notlar gönderilmez. Uygulamadan önce önerileri görürsün.</p>
+      <button class="btn" data-a="aiTidyGo">Başla (${DB.passwords.length} kayıt)</button><button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
+  },
+  aiTidyGo: async () => {
+    const list = [...DB.passwords];
+    openSheet(`<h2>Düzenleniyor…</h2><p class="hint">Yapay zekâ kayıtlarına bakıyor.</p><div style="height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin:16px 0"><i style="display:block;height:100%;width:40%;background:var(--accent);animation:slide 1.2s ease-in-out infinite alternate"></i></div>`);
+    try {
+      const res = await aiClassify(list);
+      const st = res.filter(r => list[r.i]).map(r => { const p = list[r.i];
+        const category = CATS.includes(r.category) ? r.category : 'Diğer';
+        const title = (r.title || '').trim() || p.title, url = (r.url || '').trim() || p.url || '';
+        return {id:p.id, oldTitle:p.title, oldUrl:p.url || '', title, url, category, sel:true, changed: title !== p.title || url !== (p.url||'') || category !== p.category};
+      }).filter(x => x.changed);
+      if (!st.length){ closeSheet(); return toast('Her şey zaten düzenli'); }
+      sheetExtra.cls = st; clsPreview();
+    } catch(e){ openSheet(`<h2>Olmadı</h2><p class="hint">${esc(e.message === 'Failed to fetch' ? 'İnternet bağlantısı kurulamadı.' : e.message)}</p><button class="btn ghost" data-a="closeSheet">Kapat</button>`); }
+  },
+  clsToggle: d => { const x = sheetExtra.cls[+d.i]; x.sel = !x.sel; clsPreview(); },
+  clsSave: () => {
+    const sel = sheetExtra.cls.filter(x => x.sel);
+    sel.forEach(x => { const p = findPw(x.id); if (p) Object.assign(p, {title:x.title, url:x.url, category:x.category}); });
+    UI.pwGroup = 'cat'; closeSheet(); persist(); render(); toast(`${sel.length} kayıt düzenlendi`);
+  },
   eEdit: d => eventForm(DB.events.find(x => x.id === d.id)),
   wk: d => { UI.weekOff = +d.d === 0 ? 0 : (UI.weekOff || 0) + (+d.d); render(); },
   aiWk: d => { sheetExtra.ai.off += +d.d; evPreview(); },
@@ -1559,6 +1682,7 @@ function pwForm(p){
       {name:'user', label:'Kullanıcı adı / e-posta', value:p?.user},
       {name:'pass', label:'Şifre', type:'secret', value:p?.pass},
       {name:'url', label:'Site / uygulama', value:p?.url, placeholder:'instagram.com'},
+      {name:'category', label:'Kategori', type:'select', value:p?.category || '', options:[['','Seçilmedi'], ...CATS.map(c => [c, c])]},
       {name:'note', label:'Not', type:'textarea', value:p?.note},
     ],
     onSave: v => {
