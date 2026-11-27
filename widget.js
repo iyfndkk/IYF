@@ -5,6 +5,8 @@ const GUN = ["Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pa
 const AY = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 
 const pad = n => String(n).padStart(2, "0");
+// Scriptable üstü çizili yazıyı desteklemiyor; her harfe çizgi işareti (U+0336) eklenir.
+const strike = s => [...String(s)].map(c => c + "\u0336").join("");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
 function todayPlan(data, now){
@@ -66,7 +68,8 @@ function build(data){
       const tm = row.addText(x.time || "—"); tm.font = Font.regularMonospacedSystemFont(12);
       tm.textColor = new Color(x === plan.next ? C.accent : C.muted); tm.lineLimit = 1;
     }
-    const tt = row.addText(fam === "small" && x.time ? `${x.time} ${x.title}` : x.title);
+    const label = fam === "small" && x.time ? `${x.time} ${x.title}` : x.title;
+    const tt = row.addText(x.done ? strike(label) : label);
     tt.font = x === plan.next ? Font.semiboldSystemFont(13) : Font.systemFont(13);
     tt.textColor = new Color(C.text); tt.textOpacity = x.done ? 0.4 : 1; tt.lineLimit = 1;
     if (fam === "large" && x.note){ const n = row.addText(x.note); n.font = Font.systemFont(11); n.textColor = new Color(C.faint); n.lineLimit = 1; }
@@ -78,7 +81,7 @@ function build(data){
     w.addSpacer(8);
     const h = w.addText("ANTRENMAN"); h.font = Font.semiboldSystemFont(10); h.textColor = new Color(C.faint);
     w.addSpacer(4);
-    plan.wo.slice(0, 4).forEach(x => { const t = w.addText(`${x.done ? "✓" : "○"}  ${x.name}${x.meta ? "  ·  " + x.meta : ""}`); t.font = Font.systemFont(12); t.textColor = new Color(C.text); t.textOpacity = x.done ? 0.4 : 0.9; t.lineLimit = 1; });
+    plan.wo.slice(0, 4).forEach(x => { const lbl = `${x.name}${x.meta ? "  ·  " + x.meta : ""}`; const t = w.addText(`${x.done ? "✓" : "○"}  ${x.done ? strike(lbl) : lbl}`); t.font = Font.systemFont(12); t.textColor = new Color(C.text); t.textOpacity = x.done ? 0.4 : 0.9; t.lineLimit = 1; });
   }
   w.addSpacer();
   return w;
