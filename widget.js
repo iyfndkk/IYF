@@ -24,7 +24,7 @@ function todayPlan(data, now){
 async function load(){
   const fm = FileManager.local(), path = fm.joinPath(fm.documentsDirectory(), "iyf-widget-cache.json");
   try {
-    const r = new Request(`https://api.github.com/gists/${GIST}`);
+    const r = new Request(`https://api.github.com/gists/${GIST}?t=${Date.now()}`);
     r.headers = { "Accept":"application/vnd.github+json" };
     const g = await r.loadJSON();
     const txt = g.files["iyf-widget.json"].content;
