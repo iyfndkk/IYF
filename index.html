@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.anthropic.com; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -55,6 +55,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .btn:disabled{opacity:.4}
 .btn.ghost{background:transparent;color:var(--muted);box-shadow:none;margin-top:4px;font-weight:500}
 .btn.danger{background:transparent;color:var(--danger);box-shadow:none;margin-top:4px;font-weight:500}
+.btn.sm svg{width:15px;height:15px;vertical-align:-3px;margin-right:5px}
 .btn.sm{width:auto;display:inline-block;padding:7px 12px;margin:0;font-size:13px;border-radius:999px;background:var(--bg3);color:var(--accent);box-shadow:none}
 label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:18px 2px 7px}
 .row{display:flex;gap:8px;align-items:center}
@@ -156,6 +157,7 @@ nav button.on{color:var(--accent);background:rgba(134,219,166,.09)}
 @keyframes fade{from{opacity:0}}
 .sheet-card{background:var(--bg2);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:10px 18px calc(var(--sb) + 18px);animation:up .28s cubic-bezier(.2,.9,.3,1);border-top:1px solid var(--line2)}
 .sheet-card::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 14px}
+@keyframes slide{from{margin-left:0}to{margin-left:60%}}
 @keyframes up{from{transform:translateY(60px);opacity:.3}}
 .sheet-card h2{margin:4px 0 4px;font:500 24px/1.2 var(--serif)}
 .sheet-card .list{background:var(--bg3)}
@@ -249,6 +251,12 @@ nav .brand,nav .navfoot{display:none}
   #toast{bottom:32px;left:calc(50% + 118px)}
   ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:5px;border:2px solid var(--bg)}
 }
+.wknav{display:flex;align-items:center;gap:6px;margin:10px 0 0}
+.wknav span{font-size:14px;color:var(--muted);min-width:0;font-variant-numeric:tabular-nums;padding:0 4px}
+.wknav button{width:30px;height:30px;border-radius:50%;background:var(--bg3);color:var(--text);font-size:18px;line-height:1;display:grid;place-items:center}
+.wknav .today-link{width:auto;padding:0 12px;font-size:13px;color:var(--accent);border-radius:999px;margin-left:auto}
+.once{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--faint);border:1px solid var(--line2);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.blk.ev1{border-left-color:#c9a45c}
 </style>
 </head>
 <body>
@@ -353,7 +361,7 @@ async function openBlob(blobStr, pw){
 }
 
 function emptyDB(){
-  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], deleted:{}, settings:{}, created:Date.now()};
+  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], events:[], deleted:{}, settings:{}, created:Date.now()};
 }
 function migrate(db){
   const e = emptyDB();
@@ -379,6 +387,7 @@ function eachRec(db, fn){
   db.passwords.forEach(r => fn(r, 'p')); db.cards.forEach(r => fn(r, 'c'));
   db.weekly.forEach(d => d.forEach(r => fn(r, 'w'))); db.workouts.forEach(d => d.forEach(r => fn(r, 's')));
   db.courses.forEach(c => { fn(c, 'k'); c.notes.forEach(n => fn(n, 'n')); });
+  db.events.forEach(r => fn(r, 'e'));
 }
 const recSig = (r, t) => JSON.stringify(r, (k, v) => (k === 'updated' || (t === 'k' && k === 'notes')) ? undefined : v);
 function snapshotSigs(db){ LAST = new Map(); eachRec(db, (r, t) => { if (r.id) LAST.set(r.id, recSig(r, t)); }); }
@@ -435,6 +444,7 @@ function syncMerge(L, R){
   out.cards = mergeList(L.cards, R.cards, del);
   out.weekly = L.weekly.map((d, i) => mergeList(d, R.weekly[i] || [], del));
   out.workouts = L.workouts.map((d, i) => mergeList(d, R.workouts[i] || [], del));
+  out.events = mergeList(L.events, R.events, del);
   const cs = mergeList(L.courses, R.courses, del);
   out.courses = cs.map(c => {
     const l = L.courses.find(x => x.id === c.id), r = R.courses.find(x => x.id === c.id);
@@ -442,7 +452,7 @@ function syncMerge(L, R){
   });
   return out;
 }
-const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, d:db.deleted});
+const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, d:db.deleted});
 async function syncNow(){
   if (!SYNC || !DB || !KEY) return;
   if (syncBusy){ syncAgain = true; return; }
@@ -578,6 +588,7 @@ function enterApp(){
   if (!LAST.size) snapshotSigs(DB);
   render();
   loadSync().then(() => syncNow());
+  loadAI().then(() => { if (UI.tab === 'settings') render(); });
 }
 
 function headerFor(){
@@ -672,6 +683,105 @@ function confirmSheet(msg, onYes, yesLabel = 'Evet, sil'){
 const sortByTime = arr => [...arr].sort((a,b) => (a.time||'99').localeCompare(b.time||'99'));
 const isDone = w => w.doneOn === localDate();
 
+
+/* ---------- Tarihli işler (tek seferlik) + hafta gezinme ---------- */
+function weekMon(off = UI.weekOff || 0){ const m = new Date(); m.setHours(12,0,0,0); m.setDate(m.getDate() - todayIdx() + off * 7); return m; }
+function dateOf(i, off){ const d = weekMon(off); d.setDate(d.getDate() + i); return d; }
+function dayItems(i, off = UI.weekOff || 0){
+  const ds = localDate(dateOf(i, off));
+  return sortByTime([...DB.weekly[i], ...DB.events.filter(e => e.date === ds)]);
+}
+const isTodayCol = i => (UI.weekOff || 0) === 0 && i === todayIdx();
+function weekLabel(off = UI.weekOff || 0){
+  const a = weekMon(off), b = new Date(a); b.setDate(a.getDate() + 6);
+  return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${MONTHS[b.getMonth()]}` : `${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]}`;
+}
+function weekNav(){
+  const off = UI.weekOff || 0;
+  return `<div class="wknav"><button data-a="wk" data-d="-1" aria-label="Önceki hafta">‹</button><span>${weekLabel()}</span><button data-a="wk" data-d="1" aria-label="Sonraki hafta">›</button>${off ? `<button class="today-link" data-a="wk" data-d="0">Bu hafta</button>` : ''}</div>`;
+}
+function eventForm(ev){
+  const def = ev ? ev.date : localDate(dateOf(UI.day));
+  formSheet({
+    title: ev ? 'İşi düzenle' : 'Tek seferlik iş',
+    fields: [
+      {name:'date', label:'Tarih', type:'date', value:def},
+      {name:'time', label:'Başlangıç (isteğe bağlı)', type:'time', value:ev?.time},
+      {name:'end', label:'Bitiş (isteğe bağlı)', type:'time', value:ev?.end},
+      {name:'title', label:'Ne yapılacak?', value:ev?.title, placeholder:'Örn. Halı saha'},
+      {name:'note', label:'Not (isteğe bağlı)', value:ev?.note},
+    ],
+    onSave: v => {
+      if (!v.title) { toast('Başlık gerekli'); return false; }
+      if (!v.date) { toast('Tarih gerekli'); return false; }
+      if (ev) Object.assign(ev, v); else DB.events.push({id:uid(), ...v});
+    },
+    onDelete: ev && (() => { DB.events = DB.events.filter(x => x.id !== ev.id); }),
+  });
+}
+
+/* ---------- Yapay zekâ ile fotoğraf okuma (Anthropic API) ---------- */
+let AI = null;
+async function loadAI(){ try { AI = (await idbGet('ai')) || null; } catch { AI = null; } }
+async function anthropic(path, opt = {}, key = AI && AI.key){
+  const r = await fetch('https://api.anthropic.com' + path, { ...opt, headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true', 'content-type':'application/json' } });
+  if (r.status === 401) throw new Error('API anahtarı geçersiz');
+  if (r.status === 400){ const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'İstek hatası'); }
+  if (r.status === 402 || r.status === 403) throw new Error('Hesapta bakiye yok ya da izin yok');
+  if (r.status === 429) throw new Error('Çok fazla istek, biraz sonra dene');
+  if (!r.ok) throw new Error('Yapay zekâ hatası ' + r.status);
+  return r.json();
+}
+async function pickModel(key){
+  const j = await anthropic('/v1/models?limit=100', {}, key);
+  const ids = (j.data || []).map(m => m.id);
+  return ids.find(i => /sonnet/i.test(i)) || ids.find(i => /opus/i.test(i)) || ids[0];
+}
+async function imageB64(file){
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+const AI_PROMPT = () => `Bu fotoğraf bir ajanda ya da haftalık program sayfası (el yazısı olabilir). Bugün ${localDate()} ${DAYS[todayIdx()]}.
+Sayfaya yazılmış her işi çıkar. Her iş için:
+- weekday: işin yazıldığı günün haftadaki sırası (0=Pazartesi, 1=Salı, 2=Çarşamba, 3=Perşembe, 4=Cuma, 5=Cumartesi, 6=Pazar). Sütun/satır başlığındaki gün adına göre belirle.
+- day: o gün başlığında yazan ayın günü sayısı (yoksa null).
+- time ve end: saat yazıyorsa "HH:MM" biçiminde. "20-21" → time "20:00", end "21:00". "12.30" → "12:30". Yoksa "".
+- title: işin kendisi, saat ifadesi çıkarılmış hali. Baştaki tire/madde işaretini at. El yazısındaki bariz yazım hatalarını düzelt (örn. "ingilizce calış" → "İngilizce çalış"), ama emin olmadığın kelimeyi olduğu gibi bırak. Cümle başını büyük harf yap.
+- note: derslik, yer gibi ek bilgi varsa, yoksa "".
+Basılı şablon yazılarını (gün adları, tarih, "321. Gün" gibi) iş olarak alma. Boş günleri atla.
+Sadece şu JSON'u döndür, başka hiçbir şey yazma:
+{"items":[{"weekday":0,"day":18,"time":"","end":"","title":"","note":""}]}`;
+async function aiReadSchedule(file){
+  const data = await imageB64(file);
+  const j = await anthropic('/v1/messages', {method:'POST', body:JSON.stringify({
+    model: AI.model, max_tokens: 2000,
+    messages:[{role:'user', content:[{type:'image', source:{type:'base64', media_type:'image/jpeg', data}}, {type:'text', text:AI_PROMPT()}]}],
+  })});
+  const txt = (j.content || []).map(c => c.text || '').join('');
+  const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yapay zekâ cevabı okunamadı');
+  const items = (JSON.parse(m[0]).items || []).filter(x => x && x.title && x.weekday >= 0 && x.weekday <= 6);
+  // Hangi hafta? Gün numarası ve gün adı tutan, bugüne en yakın haftayı bul; yoksa açık olan hafta.
+  let off = UI.weekOff || 0;
+  const withDay = items.find(x => x.day);
+  if (withDay){ for (const o of [0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-7,7,-8,8]) if (dateOf(withDay.weekday, o).getDate() === +withDay.day){ off = o; break; } }
+  return { off, items: items.map(x => ({weekday:+x.weekday, time:x.time||'', end:x.end||'', title:String(x.title).trim(), note:x.note||'', sel:true})) };
+}
+function evPreview(){
+  const st = sheetExtra.ai, sel = st.items.filter(x => x.sel).length;
+  openSheet(`<h2>${st.items.length} iş bulundu</h2>
+    <p class="hint">Sadece o tarihlere eklenir, her hafta tekrar etmez. Hafta yanlışsa oklarla değiştir; eklemek istemediklerinin işaretini kaldır.</p>
+    <div class="wknav" style="margin:14px 0 6px"><button data-a="aiWk" data-d="-1">‹</button><span>${weekLabel(st.off)}</span><button data-a="aiWk" data-d="1">›</button></div>
+    <div class="list" style="margin-top:6px">${st.items.map((x,i) => { const d = dateOf(x.weekday, st.off); return `
+      <div class="bulkrow"><button class="check ${x.sel?'on':''}" data-a="aiToggle" data-i="${i}" aria-label="Seç"></button>
+      <div class="t" style="flex:1;min-width:0"><b style="display:block"><span class="tag">${DS[x.weekday]} ${d.getDate()}</span> ${esc(x.title)}</b>
+      <small style="color:var(--muted)">${x.time ? esc(x.time + (x.end ? '–' + x.end : '')) : 'Saat yok'}${x.note ? ' · ' + esc(x.note) : ''}</small></div></div>`; }).join('')}</div>
+    <button class="btn" data-a="aiSave" ${sel?'':'disabled'}>Seçilenleri ekle (${sel})</button>
+    <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
+}
+
 const DESK = matchMedia('(min-width: 960px)');
 const isDesk = () => DESK.matches;
 DESK.addEventListener('change', () => { if (DB && !$('#app').hidden) render(); });
@@ -704,7 +814,7 @@ function cardDetail(c, pane){
 }
 const DESK_VIEWS = {
   home(){
-    const ti = todayIdx(), plan = sortByTime(DB.weekly[ti]), wo = DB.workouts[ti];
+    const ti = todayIdx(), plan = dayItems(ti, 0), wo = DB.workouts[ti];
     const doneCount = wo.filter(isDone).length;
     return `<div class="cols2"><div>
         <div class="sh">Bugün <button data-a="goProg" data-m="weekly">Haftayı gör</button></div>
@@ -725,22 +835,20 @@ const DESK_VIEWS = {
   },
   program(){
     const isW = UI.progMode === 'weekly', ti = todayIdx();
-    const mon = new Date(); mon.setDate(mon.getDate() - ti);
-    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
     const now = new Date(), nowS = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     const cols = DS.map((n, i) => {
-      const d = new Date(mon); d.setDate(mon.getDate() + i);
-      const items = isW ? sortByTime(DB.weekly[i]) : DB.workouts[i];
+      const d = dateOf(i);
+      const items = isW ? dayItems(i) : DB.workouts[i];
       const blocks = items.map(p => {
         if (!isW){ const dn = isDone(p); const meta = [p.sets && p.reps ? `${p.sets} × ${p.reps}` : (p.sets ? `${p.sets} set` : p.reps || ''), p.weight ? `${p.weight} kg` : ''].filter(Boolean).join(' · ');
           return `<div class="blk wo ${dn?'done':''}"><button class="check ${dn?'on':''}" data-a="sDone" data-id="${p.id}" data-d="${i}"></button><div data-a="sEdit" data-id="${p.id}" data-day="${i}" style="flex:1;min-width:0"><b>${esc(p.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div></div>`; }
-        const past = i === ti && p.time && (p.end || p.time) < nowS, cur = i === ti && p.time && p.time <= nowS && (!p.end || p.end > nowS);
-        return `<button class="blk ${past?'past':''} ${cur?'now':''}" data-a="wEdit" data-id="${p.id}" data-day="${i}"><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : 'Saat yok')}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
+        const tc = isTodayCol(i), past = tc && p.time && (p.end || p.time) < nowS, cur = tc && p.time && p.time <= nowS && (!p.end || p.end > nowS);
+        return `<button class="blk ${past?'past':''} ${cur?'now':''} ${p.date?'ev1':''}" data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-day="${i}"><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : (p.date ? 'Tek seferlik' : 'Saat yok'))}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
       }).join('');
-      return `<div class="daycol ${i===ti?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${blocks}<button class="dayadd" data-a="${isW?'wAddDay':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
+      return `<div class="daycol ${isTodayCol(i)?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${blocks}<button class="dayadd" data-a="${isW?'dayMenu':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
     }).join('');
     return `<div class="seg"><button data-a="progMode" data-m="weekly" class="${isW?'on':''}">Haftalık</button><button data-a="progMode" data-m="sport" class="${!isW?'on':''}">Spor</button></div>
-      <div class="weektitle">${mon.getDate()} ${MONTHS[mon.getMonth()]} – ${sun.getDate()} ${MONTHS[sun.getMonth()]}</div>
+      <div class="weektitle" style="display:flex;align-items:center;gap:14px">${isW ? weekNav() : weekLabel(0)}${isW ? `<button class="btn sm" style="margin:10px 0 0 auto" data-a="progPhoto">${svg('camera')} Fotoğraftan ekle</button>` : ''}</div>
       <div class="weekgrid">${cols}</div>`;
   },
   notes(){
@@ -761,7 +869,7 @@ const DESK_VIEWS = {
 
 const VIEWS = {
   home(){
-    const ti = todayIdx(), plan = sortByTime(DB.weekly[ti]), wo = DB.workouts[ti];
+    const ti = todayIdx(), plan = dayItems(ti, 0), wo = DB.workouts[ti];
     const doneCount = wo.filter(isDone).length;
     return `
       <div class="sh">Bugün <button data-a="goProg" data-m="weekly">Program</button></div>
@@ -780,17 +888,17 @@ const VIEWS = {
 
   program(){
     const isW = UI.progMode === 'weekly';
-    const items = isW ? sortByTime(DB.weekly[UI.day]) : DB.workouts[UI.day];
-    const mon = new Date(); mon.setDate(mon.getDate() - todayIdx());
-    const week = DS.map((n, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i);
-      const has = (isW ? DB.weekly[i] : DB.workouts[i]).length;
-      return `<button data-a="day" data-i="${i}" class="${UI.day===i?'on':''} ${todayIdx()===i?'today':''} ${has?'has':''}"><small>${n}</small><b>${d.getDate()}</b></button>`; }).join('');
+    const items = isW ? dayItems(UI.day) : DB.workouts[UI.day];
+    const week = DS.map((n, i) => { const d = dateOf(i);
+      const has = (isW ? dayItems(i) : DB.workouts[i]).length;
+      return `<button data-a="day" data-i="${i}" class="${UI.day===i?'on':''} ${isTodayCol(i)?'today':''} ${has?'has':''}"><small>${n}</small><b>${d.getDate()}</b></button>`; }).join('');
     const doneCount = isW ? 0 : items.filter(isDone).length;
     return `
       <div class="seg"><button data-a="progMode" data-m="weekly" class="${isW?'on':''}">Haftalık</button><button data-a="progMode" data-m="sport" class="${!isW?'on':''}">Spor</button></div>
+      ${isW ? weekNav() : ''}
       <div class="week">${week}</div>
-      <div class="sh">${DAYS[UI.day]}${!isW && items.length ? `<span class="badge">${doneCount}/${items.length}</span>` : ''}</div>
-      ${items.length ? `<div class="list">${isW ? timeline(items, UI.day === todayIdx(), true) : items.map(it => workoutRow(it, UI.day, true)).join('')}</div>`
+      <div class="sh">${DAYS[UI.day]}${isW ? ' · ' + dateOf(UI.day).getDate() + ' ' + MONTHS[dateOf(UI.day).getMonth()] : ''}${!isW && items.length ? `<span class="badge">${doneCount}/${items.length}</span>` : ''}</div>
+      ${items.length ? `<div class="list">${isW ? timeline(items, isTodayCol(UI.day), true) : items.map(it => workoutRow(it, UI.day, true)).join('')}</div>`
         : `<div class="list"><div class="empty"><i>${isW ? 'Boş bir gün.' : 'Dinlenme günü.'}</i>Eklemek için sağ üstteki + düğmesine bas.</div></div>`}`;
   },
 
@@ -826,6 +934,12 @@ const VIEWS = {
         <button class="item act" data-a="importBk"><div class="t"><b>Yedekten geri yükle</b></div></button>
       </div>
       <p class="hint" style="margin:8px 6px 0">Yedek dosyası, yedek alırken belirlediğin parolayla şifrelenir.</p>
+      <div class="sh">Yapay zekâ</div>
+      <div class="list">
+        ${AI ? `<div class="item"><div class="t"><b>Fotoğraftan okuma</b><small>${esc(AI.model)}</small></div><span class="val" style="color:var(--ok)">Açık</span></div>
+          <button class="item red" data-a="aiOff"><div class="t"><b>API anahtarını sil</b></div></button>`
+        : `<button class="item" data-a="aiSetup"><div class="t"><b>Fotoğraftan okuma</b><small>El yazısı ajandaları okur</small></div><span class="val">Kapalı</span><span class="chev">›</span></button>`}
+      </div>
       <div class="sh">Gizlilik</div>
       <div class="list">
         <button class="item" data-a="lock"><div class="t"><b>Ekranı kilitle</b></div><span class="chev">›</span></button>
@@ -842,10 +956,10 @@ function timeline(items, isToday, editable){
   return `<div class="tl">${items.map(p => {
     const end = p.end || p.time, past = isToday && p.time && end < nowS, cur = isToday && p.time && p.time <= nowS && (!p.end || p.end > nowS);
     const tag = editable ? 'button' : 'div';
-    return `<${tag} class="ev ${past?'past':''} ${cur?'now':''}" ${editable?`data-a="wEdit" data-id="${p.id}"`:''}>
+    return `<${tag} class="ev ${past?'past':''} ${cur?'now':''}" ${editable?`data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}"`:''}>
       <div class="tm">${esc(p.time || '—')}${p.end ? `<small>${esc(p.end)}</small>` : ''}</div>
       <div class="rail"><i></i></div>
-      <div class="bd"><b>${esc(p.title)}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
+      <div class="bd"><b>${esc(p.title)}${p.date ? '<span class="once">TEK</span>' : ''}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
       ${editable ? '<span class="chev" style="align-self:center">›</span>' : '<span></span>'}
     </${tag}>`; }).join('')}</div>`;
 }
@@ -1131,6 +1245,16 @@ function progBulkSheet(text, hint){
     <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
 }
 async function progFromPhoto(file){
+  if (AI){
+    openSheet(`<h2>Fotoğraf okunuyor…</h2><p class="hint">Yapay zekâ sayfayı okuyor, birkaç saniye sürer.</p>
+      <div style="height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin:16px 0"><i style="display:block;height:100%;width:40%;background:var(--accent);animation:slide 1.2s ease-in-out infinite alternate"></i></div>`);
+    try {
+      const r = await aiReadSchedule(file);
+      if (!r.items.length){ openSheet(`<h2>Bir şey bulunamadı</h2><p class="hint">Fotoğrafta iş yazısı göremedim. Daha net ve düz bir fotoğraf dene.</p><button class="btn ghost" data-a="closeSheet">Kapat</button>`); return; }
+      sheetExtra.ai = r; evPreview();
+    } catch(e){ openSheet(`<h2>Okunamadı</h2><p class="hint">${esc(e.message === 'Failed to fetch' ? 'İnternet bağlantısı kurulamadı.' : e.message)}</p><button class="btn ghost" data-a="closeSheet">Kapat</button>`); }
+    return;
+  }
   openSheet(`<h2>Fotoğraf okunuyor…</h2><p class="hint" id="ocrMsg">Hazırlanıyor. İlk seferde yazı tanıma dosyaları yükleniyor, biraz sürebilir.</p>
     <div style="height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin:14px 0"><i id="ocrBar" style="display:block;height:100%;width:3%;background:var(--accent);transition:width .2s"></i></div>
     <p class="hint">Fotoğraf telefondan çıkmaz, burada okunur.</p>`);
@@ -1146,7 +1270,7 @@ async function progFromPhoto(file){
     if (!text) return progBulkSheet('', 'Fotoğrafta yazı bulunamadı. Daha net, düz ve yakından bir fotoğraf dene.');
     progBulkSheet(text, 'Fotoğraftan okunanlar aşağıda. Yanlış okunan yerleri düzelt, sonra Ayrıştır\'a bas.');
   } catch (e) {
-    progBulkSheet('', e.message === 'missing' ? 'Yazı tanıma dosyaları eksik (ocr klasörü).' : 'Fotoğraf okunamadı: ' + e.message);
+    progBulkSheet('', e.message === 'missing' ? 'Çevrimdışı yazı tanıma dosyaları yok. El yazısı için Ayarlar > Yapay zekâ bölümünden fotoğraftan okumayı aç.' : 'Fotoğraf okunamadı: ' + e.message);
   }
 }
 
@@ -1190,7 +1314,7 @@ const A = {
       ? menuSheet('Ekle', [['cardAdd','card','Yeni kart'], ['bulk','paste','Toplu ekle','Keep notunu yapıştır']])
       : menuSheet('Ekle', [['pwAdd','key','Yeni şifre'], ['bulk','paste','Toplu ekle','Keep notunu yapıştır']]);
     if (UI.tab === 'program') return UI.progMode === 'weekly'
-      ? menuSheet(DAYS[UI.day], [['wAdd','plus','Plan ekle'], ['progBulk','paste','Metinden toplu ekle'], ['progPhoto','camera','Fotoğraftan ekle','Program tablonun fotoğrafı']])
+      ? menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik iş'], ['wAdd','copy','Haftalık plan ekle','Her hafta tekrar eder'], ['progPhoto','camera','Fotoğraftan ekle', AI ? 'Yapay zekâ okur' : 'Ajanda ya da program fotoğrafı'], ['progBulk','paste','Metinden toplu ekle']])
       : menuSheet(DAYS[UI.day], [['sAdd','dumbbell','Egzersiz ekle'], ...(DB.workouts[UI.day].length ? [['sCopy','copy','Bu günü başka güne kopyala']] : [])]);
     if (UI.tab === 'notes') return isDesk() ? menuSheet('Ekle', [['courseAdd','book','Ders ekle'], ...(UI.course ? [['noteAdd','plus','Yeni not', (DB.courses.find(c => c.id === UI.course)||{}).name]] : [])]) : (UI.course ? A.noteAdd() : A.courseAdd());
   },
@@ -1271,6 +1395,34 @@ const A = {
   },
   wEdit: d => { if (d.day !== undefined) UI.day = +d.day; weeklyForm(DB.weekly[UI.day].find(x => x.id === d.id)); },
   wAddDay: d => { UI.day = +d.day; weeklyForm(); },
+  dayMenu: d => { UI.day = +d.day; menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik'], ['wAdd','copy','Her hafta tekrar eden','Haftalık programa']]); },
+  eAdd: () => eventForm(),
+  eEdit: d => eventForm(DB.events.find(x => x.id === d.id)),
+  wk: d => { UI.weekOff = +d.d === 0 ? 0 : (UI.weekOff || 0) + (+d.d); render(); },
+  aiWk: d => { sheetExtra.ai.off += +d.d; evPreview(); },
+  aiToggle: d => { const x = sheetExtra.ai.items[+d.i]; x.sel = !x.sel; evPreview(); },
+  aiSave: () => {
+    const st = sheetExtra.ai, sel = st.items.filter(x => x.sel);
+    sel.forEach(x => DB.events.push({id:uid(), date:localDate(dateOf(x.weekday, st.off)), time:x.time, end:x.end, title:x.title, note:x.note}));
+    UI.weekOff = st.off; if (sel[0]) UI.day = sel[0].weekday;
+    closeSheet(); persist(); render(); toast(`${sel.length} iş eklendi`);
+  },
+  aiSetup: () => {
+    sheetSave = null;
+    openSheet(`<h2>Yapay zekâ ile okuma</h2><form id="aiForm">
+      <p class="hint">El yazısı program fotoğraflarını okumak için Anthropic API anahtarı gerekir. Anahtar sadece bu cihazda saklanır; fotoğraf okurken sadece o fotoğraf gönderilir.</p>
+      <label class="f">API anahtarı</label><input class="input mono" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+      <button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-a="closeSheet">Vazgeç</button></form>`);
+    $('#aiForm').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const key = new FormData(ev.target).get('key').trim();
+      if (!key) return toast('Anahtar gerekli');
+      const btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Kontrol ediliyor…';
+      try { const model = await pickModel(key); AI = {key, model}; await idbSet('ai', AI); closeSheet(); render(); toast('Yapay zekâ hazır'); }
+      catch(e){ toast(e.message === 'Failed to fetch' ? 'Bağlantı kurulamadı' : e.message); btn.disabled = false; btn.textContent = 'Kaydet'; }
+    });
+  },
+  aiOff: () => confirmSheet('Bu cihazdaki API anahtarı silinecek.', async () => { AI = null; await idbSet('ai', null); render(); }, 'Sil'),
   sAddDay: d => { UI.day = +d.day; workoutForm(); },
   sAdd: () => workoutForm(),
   sEdit: d => { if (d.day !== undefined) UI.day = +d.day; workoutForm(DB.workouts[UI.day].find(x => x.id === d.id)); },
@@ -1372,7 +1524,7 @@ document.addEventListener('change', e => {
 function mergeDB(base, inc){
   inc = migrate(inc);
   const add = (a, b) => { const ids = new Set(a.map(x => x.id)); b.forEach(x => { if (!ids.has(x.id)) a.push(x); }); };
-  add(base.passwords, inc.passwords); add(base.cards, inc.cards);
+  add(base.passwords, inc.passwords); add(base.cards, inc.cards); add(base.events, inc.events);
   for (let i = 0; i < 7; i++){ add(base.weekly[i], inc.weekly[i]); add(base.workouts[i], inc.workouts[i]); }
   inc.courses.forEach(c => { const ex = base.courses.find(x => x.id === c.id) || base.courses.find(x => x.name === c.name); if (ex) add(ex.notes, c.notes); else base.courses.push(c); });
   return base;
