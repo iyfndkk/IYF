@@ -469,6 +469,23 @@ function syncMerge(L, R){
   return out;
 }
 const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, d:db.deleted});
+
+/* ---------- iPhone widget verisi (Scriptable) ---------- */
+// Sadece program + antrenman; şifre, kart, not yok. Gist'te ayrı, şifresiz dosya.
+const WIDGET_FILE = 'iyf-widget.json';
+let lastWidget = '';
+function widgetFeed(db){
+  const cut = localDate(new Date(Date.now() - 86400000)), until = localDate(new Date(Date.now() + 60 * 86400000));
+  return JSON.stringify({
+    v:1,
+    weekly: db.weekly.map(d => d.map(w => ({time:w.time||'', end:w.end||'', title:w.title, note:w.note||'', done:Object.keys(w.doneDates||{}).filter(k => k >= cut)}))),
+    events: db.events.filter(e => e.date >= cut && e.date <= until).map(e => ({date:e.date, time:e.time||'', end:e.end||'', title:e.title, note:e.note||'', done:!!e.done})),
+    workouts: db.workouts.map(d => d.map(w => ({name:w.name, meta:[w.sets && w.reps ? `${w.sets} × ${w.reps}` : (w.sets ? `${w.sets} set` : w.reps || ''), w.weight ? `${w.weight} kg` : ''].filter(Boolean).join(' · '), doneOn:w.doneOn || ''}))),
+  });
+}
+const WIDGET_SCRIPT = "// IYF \u2014 ana ekran widget'\u0131 (Scriptable)\n// Sadece program\u0131n\u0131 g\u00f6sterir. \u015eifre ve kartlara eri\u015fimi yoktur.\nconst GIST = \"__GIST__\";\nconst C = { bg1:\"#0d1a12\", bg2:\"#0a100c\", text:\"#ecf2ed\", muted:\"#8b9a90\", faint:\"#5b6a61\", accent:\"#86dba6\", ok:\"#5fd394\" };\nconst GUN = [\"Pazartesi\",\"Sal\u0131\",\"\u00c7ar\u015famba\",\"Per\u015fembe\",\"Cuma\",\"Cumartesi\",\"Pazar\"];\nconst AY = [\"Ocak\",\"\u015eubat\",\"Mart\",\"Nisan\",\"May\u0131s\",\"Haziran\",\"Temmuz\",\"A\u011fustos\",\"Eyl\u00fcl\",\"Ekim\",\"Kas\u0131m\",\"Aral\u0131k\"];\n\nconst pad = n => String(n).padStart(2, \"0\");\nconst ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;\n\nfunction todayPlan(data, now){\n  const wi = (now.getDay() + 6) % 7, ds = ymd(now);\n  const items = [\n    ...(data.weekly[wi] || []).map(w => ({ time:w.time||\"\", end:w.end||\"\", title:w.title, note:w.note||\"\", done:(w.done||[]).includes(ds), once:false })),\n    ...(data.events || []).filter(e => e.date === ds).map(e => ({ time:e.time||\"\", end:e.end||\"\", title:e.title, note:e.note||\"\", done:!!e.done, once:true })),\n  ].sort((a, b) => (a.time || \"99\").localeCompare(b.time || \"99\"));\n  const nowS = `${pad(now.getHours())}:${pad(now.getMinutes())}`;\n  const next = items.find(x => !x.done && (!x.time || (x.end || x.time) >= nowS));\n  const wo = (data.workouts && data.workouts[wi]) || [];\n  return { items, next, wo: wo.map(w => ({ name:w.name, meta:w.meta||\"\", done:w.doneOn === ds })) };\n}\n\nasync function load(){\n  const fm = FileManager.local(), path = fm.joinPath(fm.documentsDirectory(), \"iyf-widget-cache.json\");\n  try {\n    const r = new Request(`https://api.github.com/gists/${GIST}`);\n    r.headers = { \"Accept\":\"application/vnd.github+json\" };\n    const g = await r.loadJSON();\n    const txt = g.files[\"iyf-widget.json\"].content;\n    fm.writeString(path, txt);\n    return JSON.parse(txt);\n  } catch (e) {\n    if (fm.fileExists(path)) return JSON.parse(fm.readString(path));\n    return null;\n  }\n}\n\nfunction build(data){\n  const fam = config.widgetFamily || \"medium\";\n  const now = new Date();\n  const w = new ListWidget();\n  const g = new LinearGradient(); g.colors = [new Color(C.bg1), new Color(C.bg2)]; g.locations = [0, 1]; w.backgroundGradient = g;\n  w.setPadding(14, 16, 12, 16);\n  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);\n\n  const head = w.addStack(); head.centerAlignContent();\n  const day = head.addText(fam === \"small\" ? GUN[(now.getDay()+6)%7].slice(0,3).toUpperCase() : GUN[(now.getDay()+6)%7].toUpperCase());\n  day.font = Font.semiboldSystemFont(11); day.textColor = new Color(C.accent);\n  head.addSpacer();\n  const date = head.addText(`${now.getDate()} ${AY[now.getMonth()]}`);\n  date.font = new Font(\"Georgia\", fam === \"small\" ? 13 : 15); date.textColor = new Color(C.text);\n  w.addSpacer(fam === \"small\" ? 6 : 8);\n\n  if (!data){ const t = w.addText(\"Veri yok. IYF'de Ayarlar > Widget'\u0131 a\u00e7.\"); t.font = Font.systemFont(12); t.textColor = new Color(C.muted); return w; }\n  const plan = todayPlan(data, now);\n  const max = fam === \"large\" ? 9 : fam === \"small\" ? 4 : 4;\n\n  if (!plan.items.length){\n    const t = w.addText(\"Bug\u00fcn bo\u015f.\"); t.font = new Font(\"Georgia-Italic\", 16); t.textColor = new Color(C.text); t.textOpacity = 0.8;\n  }\n  plan.items.slice(0, max).forEach(x => {\n    const row = w.addStack(); row.centerAlignContent(); row.spacing = 7;\n    const dot = row.addText(x.done ? \"\u2713\" : \"\u25cf\"); dot.font = Font.boldSystemFont(x.done ? 10 : 7);\n    dot.textColor = new Color(x.done ? C.ok : (x === plan.next ? C.accent : C.faint));\n    if (fam !== \"small\"){\n      const tm = row.addText(x.time || \"\u2014\"); tm.font = Font.regularMonospacedSystemFont(12);\n      tm.textColor = new Color(x === plan.next ? C.accent : C.muted); tm.lineLimit = 1;\n    }\n    const tt = row.addText(fam === \"small\" && x.time ? `${x.time} ${x.title}` : x.title);\n    tt.font = x === plan.next ? Font.semiboldSystemFont(13) : Font.systemFont(13);\n    tt.textColor = new Color(C.text); tt.textOpacity = x.done ? 0.4 : 1; tt.lineLimit = 1;\n    if (fam === \"large\" && x.note){ const n = row.addText(x.note); n.font = Font.systemFont(11); n.textColor = new Color(C.faint); n.lineLimit = 1; }\n    w.addSpacer(fam === \"small\" ? 3 : 4);\n  });\n  if (plan.items.length > max){ const m = w.addText(`+${plan.items.length - max} daha`); m.font = Font.systemFont(11); m.textColor = new Color(C.faint); }\n\n  if (fam === \"large\" && plan.wo.length){\n    w.addSpacer(8);\n    const h = w.addText(\"ANTRENMAN\"); h.font = Font.semiboldSystemFont(10); h.textColor = new Color(C.faint);\n    w.addSpacer(4);\n    plan.wo.slice(0, 4).forEach(x => { const t = w.addText(`${x.done ? \"\u2713\" : \"\u25cb\"}  ${x.name}${x.meta ? \"  \u00b7  \" + x.meta : \"\"}`); t.font = Font.systemFont(12); t.textColor = new Color(C.text); t.textOpacity = x.done ? 0.4 : 0.9; t.lineLimit = 1; });\n  }\n  w.addSpacer();\n  return w;\n}\n\nconst data = await load();\nconst widget = build(data);\nif (config.runsInWidget) Script.setWidget(widget); else await widget.presentMedium();\nScript.complete();\n";
+const widgetScript = () => WIDGET_SCRIPT.replace('__GIST__', SYNC ? SYNC.gistId : '');
+
 async function syncNow(){
   if (!SYNC || !DB || !KEY) return;
   if (syncBusy){ syncAgain = true; return; }
@@ -482,8 +499,12 @@ async function syncNow(){
     if (!$('#sheet').hidden){ scheduleSync(4000); return; }
     const changedLocal = canonical(merged) !== before;
     if (changedLocal){ DB = merged; snapshotSigs(DB); localStorage.setItem(STORE, await seal(KEY, DB)); render(); }
-    if (canonical(merged) !== canonical(migrate(remote))){
-      await gh('/gists/' + SYNC.gistId, {method:'PATCH', body:JSON.stringify({files:{[SYNC_FILE]:{content: await sealSync(SYNC.key, SYNC.salt, merged)}}})});
+    const files = {};
+    if (canonical(merged) !== canonical(migrate(remote))) files[SYNC_FILE] = {content: await sealSync(SYNC.key, SYNC.salt, merged)};
+    if (SYNC.widget){ const wf = widgetFeed(merged); if (wf !== lastWidget) files[WIDGET_FILE] = {content: wf}; }
+    if (Object.keys(files).length){
+      await gh('/gists/' + SYNC.gistId, {method:'PATCH', body:JSON.stringify({files})});
+      if (files[WIDGET_FILE]) lastWidget = files[WIDGET_FILE].content;
     }
     lastSync = Date.now(); syncErr = '';
   } catch(e){ syncErr = e.message; }
@@ -951,6 +972,11 @@ const VIEWS = {
         <button class="item act" data-a="importBk"><div class="t"><b>Yedekten geri yükle</b></div></button>
       </div>
       <p class="hint" style="margin:8px 6px 0">Yedek dosyası, yedek alırken belirlediğin parolayla şifrelenir.</p>
+      <div class="sh">Ana ekran widget'ı</div>
+      <div class="list">
+        ${!SYNC ? `<div class="item"><div class="t"><b>iPhone widget'ı</b><small>Önce bilgisayarla senkronu aç</small></div><span class="val">Kapalı</span></div>`
+        : `<button class="item" data-a="widgetSheet"><div class="t"><b>iPhone widget'ı</b><small>Bugünün programı ana ekranda</small></div><span class="val" ${SYNC.widget ? 'style="color:var(--ok)"' : ''}>${SYNC.widget ? 'Açık' : 'Kapalı'}</span><span class="chev">›</span></button>`}
+      </div>
       <div class="sh">Yapay zekâ</div>
       <div class="list">
         ${AI ? `<div class="item"><div class="t"><b>Fotoğraftan okuma</b><small>${esc(AI.model)}</small></div><span class="val" style="color:var(--ok)">Açık</span></div>
@@ -1545,6 +1571,23 @@ const A = {
       catch(e){ toast(e.message === 'Failed to fetch' ? 'Bağlantı kurulamadı' : e.message); btn.disabled = false; btn.textContent = 'Kaydet'; }
     });
   },
+  widgetSheet: () => {
+    if (!SYNC.widget) return openSheet(`<h2>iPhone widget'ı</h2>
+      <p class="hint">Widget, şifreli verine ulaşamadığı için IYF senkron dosyasının yanına <b>sadece programını ve antrenmanını</b> içeren ayrı bir dosya koyar. Bu dosya şifrelenmez; şifreler, kartlar ve notlar içinde olmaz.</p>
+      <button class="btn" data-a="widgetOn">Widget'ı aç</button><button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
+    openSheet(`<h2>Widget kurulumu</h2>
+      <p class="hint" style="margin-top:6px">1. Aşağıdaki <b>Kodu kopyala</b>'ya bas.<br>2. Scriptable'ı aç, sağ üstteki <b>+</b>'ya bas, kodu yapıştır. Üstteki başlığa dokunup adını <b>IYF</b> yap, <b>Done</b> de.<br>3. Ana ekranda boş bir yere basılı tut, sol üstteki <b>+</b> (Düzenle) › <b>Scriptable</b> › boyut seç › <b>Widget ekle</b>.<br>4. Widget'a basılı tut › <b>Widget'ı düzenle</b> › Script: <b>IYF</b>.</p>
+      <button class="btn" data-a="widgetCopy">Kodu kopyala</button>
+      <button class="btn danger" data-a="widgetOff">Widget verisini kapat</button>
+      <button class="btn ghost" data-a="closeSheet">Kapat</button>`);
+  },
+  widgetOn: async () => { closeSheet(); SYNC.widget = true; await idbSet('sync', SYNC); lastWidget = ''; await syncNow(); render(); A.widgetSheet(); toast(syncErr ? 'Hata: ' + syncErr : 'Widget verisi açıldı'); },
+  widgetCopy: () => copy(widgetScript(), 'Kod kopyalandı'),
+  widgetOff: () => confirmSheet('Widget verisi GitHub\'dan silinecek ve widget güncellenmeyecek.', async () => {
+    SYNC.widget = false; await idbSet('sync', SYNC); lastWidget = '';
+    try { await gh('/gists/' + SYNC.gistId, {method:'PATCH', body:JSON.stringify({files:{[WIDGET_FILE]:null}})}); } catch(e){ toast(e.message); }
+    render();
+  }, 'Kapat'),
   aiOff: () => confirmSheet('Bu cihazdaki API anahtarı silinecek.', async () => { AI = null; await idbSet('ai', null); render(); }, 'Sil'),
   sAddDay: d => { UI.day = +d.day; workoutForm(); },
   sAdd: () => workoutForm(),
