@@ -301,6 +301,39 @@ nav .brand,nav .navfoot{display:none}
 .hero-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:16px;overflow:hidden}.hero-bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .hero-foot{font-size:12px;color:var(--faint);margin-top:6px}
 .datechip{width:40px;flex:none;text-align:center;line-height:1.1}.datechip small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--accent);text-transform:uppercase}.datechip b{font:500 19px/1.1 var(--serif)}
+.grip{align-self:center;color:var(--faint);padding:8px 2px 8px 10px;touch-action:none;cursor:grab;display:grid;place-items:center}
+.grip svg{width:18px;height:18px}
+.dragging{position:relative;z-index:6;background:var(--bg4)!important;box-shadow:0 12px 30px rgba(0,0,0,.45);border-radius:14px;transition:none!important}
+.sorting{user-select:none;-webkit-user-select:none}
+.blks{display:flex;flex-direction:column}
+.blks>.blk{cursor:grab}
+.dayblock{margin-bottom:10px}
+.dayhead{display:flex;align-items:baseline;gap:8px;padding:12px 16px 6px}
+.dayhead b{font:500 18px/1.2 var(--serif)}
+.dayhead span{color:var(--muted);font-size:13px}
+.uprow{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;padding:7px 16px}
+.uprow:last-child{padding-bottom:13px}
+.uprow .tmx{width:42px;flex:none;color:var(--accent);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.uprow .tt{flex:1;min-width:0}
+.uprow .tt small{color:var(--muted);font-size:12.5px;margin-left:6px}
+.uprow.empty-row{color:var(--faint);font-size:13.5px}
+.shbtns{display:flex;gap:12px}
+.sh button svg{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+.clip{display:inline-flex;align-items:center;gap:2px;color:var(--muted);font-size:12px;flex:none}
+.clip svg{width:13px;height:13px}
+.atts{display:flex;flex-direction:column;gap:6px}
+.att{display:flex;align-items:center;gap:6px;background:var(--bg3);border-radius:12px;padding:4px 4px 4px 10px}
+.attopen{flex:1;display:flex;align-items:center;gap:8px;min-width:0;text-align:left;padding:6px 0}
+.attopen svg{width:18px;height:18px;color:var(--accent);flex:none}
+.attopen span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.attopen small{color:var(--faint);font-size:12px}
+.attx{width:32px;height:32px;border-radius:9px;color:var(--muted);font-size:20px;line-height:1}
+.attadd{display:flex!important;align-items:center;justify-content:center;gap:6px;margin-top:8px!important;color:var(--accent)!important;border:1px dashed var(--line2)!important;border-radius:12px!important;padding:11px!important}
+.attadd svg{width:17px;height:17px}
+#viewer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 50px) 10px calc(var(--sb) + 10px)}
+#viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+#viewer .vclose{position:absolute;top:calc(var(--st) + 10px);right:14px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.item>.check{flex:none}
 </style>
 </head>
 <body>
@@ -334,6 +367,8 @@ nav .brand,nav .navfoot{display:none}
 
 <div id="sheet" hidden><div class="sheet-card" id="sheetCard"></div></div>
 <div id="toast"></div>
+<div id="viewer" hidden></div>
+<input type="file" id="attInput" accept="image/*,application/pdf" multiple hidden>
 <input type="file" id="bkFile" accept=".json,application/json" hidden>
 <input type="file" id="progImg" accept="image/*" hidden>
 
@@ -405,7 +440,7 @@ async function openBlob(blobStr, pw){
 }
 
 function emptyDB(){
-  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], events:[], deleted:{}, settings:{}, created:Date.now()};
+  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], events:[], books:[], goals:[], deleted:{}, settings:{}, created:Date.now()};
 }
 function migrate(db){
   const e = emptyDB();
@@ -432,6 +467,7 @@ function eachRec(db, fn){
   db.weekly.forEach(d => d.forEach(r => fn(r, 'w'))); db.workouts.forEach(d => d.forEach(r => fn(r, 's')));
   db.courses.forEach(c => { fn(c, 'k'); c.notes.forEach(n => fn(n, 'n')); });
   db.events.forEach(r => fn(r, 'e'));
+  db.books.forEach(r => fn(r, 'b')); db.goals.forEach(r => fn(r, 'g'));
 }
 const recSig = (r, t) => JSON.stringify(r, (k, v) => (k === 'updated' || (t === 'k' && k === 'notes')) ? undefined : v);
 function snapshotSigs(db){ LAST = new Map(); eachRec(db, (r, t) => { if (r.id) LAST.set(r.id, recSig(r, t)); }); }
@@ -490,6 +526,8 @@ function syncMerge(L, R){
   out.weekly = L.weekly.map((d, i) => mergeList(d, R.weekly[i] || [], del));
   out.workouts = L.workouts.map((d, i) => mergeList(d, R.workouts[i] || [], del));
   out.events = mergeList(L.events, R.events, del);
+  out.books = mergeList(L.books, R.books, del);
+  out.goals = mergeList(L.goals, R.goals, del);
   const cs = mergeList(L.courses, R.courses, del);
   out.courses = cs.map(c => {
     const l = L.courses.find(x => x.id === c.id), r = R.courses.find(x => x.id === c.id);
@@ -497,7 +535,7 @@ function syncMerge(L, R){
   });
   return out;
 }
-const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, d:db.deleted});
+const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, b:db.books, g:db.goals, d:db.deleted});
 
 /* ---------- iPhone widget verisi (Scriptable) ---------- */
 // Sadece program + antrenman; şifre, kart, not yok. Gist'te ayrı, şifresiz dosya.
@@ -507,8 +545,8 @@ function widgetFeed(db){
   const cut = localDate(new Date(Date.now() - 86400000)), until = localDate(new Date(Date.now() + 60 * 86400000));
   return JSON.stringify({
     v:1,
-    weekly: db.weekly.map(d => d.map(w => ({time:w.time||'', end:w.end||'', title:w.title, note:w.note||'', done:Object.keys(w.doneDates||{}).filter(k => k >= cut)}))),
-    events: db.events.filter(e => e.date >= cut && e.date <= until).map(e => ({date:e.date, time:e.time||'', end:e.end||'', title:e.title, note:e.note||'', done:!!e.done})),
+    weekly: db.weekly.map(d => d.map(w => ({pos:w.pos ?? null, time:w.time||'', end:w.end||'', title:w.title, note:w.note||'', done:Object.keys(w.doneDates||{}).filter(k => k >= cut)}))),
+    events: db.events.filter(e => e.date >= cut && e.date <= until).map(e => ({pos:e.pos ?? null, date:e.date, time:e.time||'', end:e.end||'', title:e.title, note:e.note||'', done:!!e.done})),
     workouts: db.workouts.map(d => d.map(w => ({name:w.name, meta:[w.sets && w.reps ? `${w.sets} × ${w.reps}` : (w.sets ? `${w.sets} set` : w.reps || ''), w.weight ? `${w.weight} kg` : ''].filter(Boolean).join(' · '), doneOn:w.doneOn || ''}))),
   });
 }
@@ -536,6 +574,7 @@ async function syncNow(){
       if (files[WIDGET_FILE]) lastWidget = files[WIDGET_FILE].content;
     }
     lastSync = Date.now(); syncErr = '';
+    if (allAttachments().some(m => !m.up)) setTimeout(syncPendingUploads, 100);
   } catch(e){ syncErr = e.message; }
   finally {
     syncBusy = false; updateSyncLine();
@@ -640,6 +679,11 @@ const ICONS = {
   book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
   dumbbell:'<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  clip:'<path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>',
+  pdf:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v4M17 5h4"/>',
+  grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
   camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 const svg = (n, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
@@ -654,7 +698,7 @@ function enterApp(){
   UI.day = todayIdx();
   if (!LAST.size) snapshotSigs(DB);
   render();
-  loadSync().then(() => syncNow());
+  loadSync().then(() => syncNow()).then(() => syncPendingUploads());
   loadAI().then(() => { if (UI.tab === 'settings') render(); });
 }
 
@@ -668,6 +712,9 @@ function headerFor(){
     case 'program': return {eyebrow: UI.progMode === 'weekly' ? 'Haftalık' : 'Spor', title:'Program', add:!isDesk()};
     case 'notes': {
       const c = UI.course && DB.courses.find(x => x.id === UI.course);
+      const sec = UI.noteSec || 'ders';
+      if (sec === 'kitap') return {eyebrow:`${DB.books.length} kitap`, title:'Notlar', add:true};
+      if (sec === 'hedef') return {eyebrow:`${DB.goals.filter(g => !g.done).length} açık hedef`, title:'Notlar', add:true};
       return c && !isDesk() ? {eyebrow:'', back:true, title:c.name, add:true} : {eyebrow:`${DB.courses.length} ders`, title:'Notlar', add:true};
     }
     default: return {eyebrow:'', title:'Ayarlar', add:false};
@@ -718,6 +765,7 @@ function field(f){
   const v = esc(f.value ?? '');
   const ph = esc(f.placeholder ?? '');
   let input;
+  if (f.type === 'files') return filesField(f.value);
   if (f.type === 'textarea') input = `<textarea class="input" name="${f.name}" placeholder="${ph}">${v}</textarea>`;
   else if (f.type === 'select') input = `<select class="input" name="${f.name}">${f.options.map(([ov,ol]) => `<option value="${esc(ov)}" ${String(ov)===String(f.value)?'selected':''}>${esc(ol)}</option>`).join('')}</select>`;
   else if (f.type === 'secret') input = `<div class="pwfield"><input class="input mono" type="password" name="${f.name}" value="${v}" placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="tools"><button type="button" data-a="pwToggle" aria-label="Göster">${svg('eye')}</button><button type="button" data-a="pwGen" aria-label="Oluştur">${svg('dice')}</button></div></div>`;
@@ -756,7 +804,7 @@ function weekMon(off = UI.weekOff || 0){ const m = new Date(); m.setHours(12,0,0
 function dateOf(i, off){ const d = weekMon(off); d.setDate(d.getDate() + i); return d; }
 function dayItems(i, off = UI.weekOff || 0){
   const ds = localDate(dateOf(i, off));
-  return sortByTime([...DB.weekly[i], ...DB.events.filter(e => e.date === ds)]);
+  return sortDay([...DB.weekly[i], ...DB.events.filter(e => e.date === ds)]);
 }
 const isTodayCol = i => (UI.weekOff || 0) === 0 && i === todayIdx();
 function weekLabel(off = UI.weekOff || 0){
@@ -887,7 +935,7 @@ const DESK_VIEWS = {
         <div class="sh">Bugün <button data-a="goProg" data-m="weekly">Haftayı gör</button></div>
         ${plan.length ? `<div class="list">${timeline(plan, true, false)}</div>` : `<div class="list"><div class="empty"><i>Bugün boş.</i></div></div>`}
       </div><div>
-        <div class="sh">Yaklaşan</div>${upcomingList()}
+        <div class="sh">Yaklaşan</div>${upcomingDays()}
         <div class="sh">Son notlar <button data-a="tab" data-k="notes">Tümü</button></div>${recentNotes()}
       </div></div>`;
   },
@@ -911,26 +959,29 @@ const DESK_VIEWS = {
           return `<div class="blk wo ${dn?'done':''}"><button class="check ${dn?'on':''}" data-a="sDone" data-id="${p.id}" data-d="${i}"></button><div data-a="sEdit" data-id="${p.id}" data-day="${i}" style="flex:1;min-width:0"><b>${esc(p.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div></div>`; }
         const tc = isTodayCol(i), past = tc && p.time && (p.end || p.time) < nowS, cur = tc && p.time && p.time <= nowS && (!p.end || p.end > nowS);
         const ds = localDate(d), dn = isPDone(p, ds);
-        return `<button class="blk ${past && !dn?'past':''} ${cur?'now':''} ${dn?'done':''}" data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-day="${i}"><span class="pchk ${dn?'on':''}" data-a="pDone" data-id="${p.id}" data-ds="${ds}" title="Yapıldı"></span><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : '—')}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
+        return `<button class="blk ${past && !dn?'past':''} ${cur?'now':''} ${dn?'done':''}" data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-day="${i}" data-sid="${p.id}"><span class="pchk ${dn?'on':''}" data-a="pDone" data-id="${p.id}" data-ds="${ds}" title="Yapıldı"></span><span class="tm">${esc(p.time ? p.time + (p.end ? '–' + p.end : '') : '—')}</span><b>${esc(p.title)}</b>${p.note?`<small>${esc(p.note)}</small>`:''}</button>`;
       }).join('');
-      return `<div class="daycol ${isTodayCol(i)?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${blocks}<button class="dayadd" data-a="${isW?'dayMenu':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
+      return `<div class="daycol ${isTodayCol(i)?'today':''}"><h4>${n}<b>${d.getDate()}</b></h4>${isW ? `<div class="blks" data-sortable="${localDate(d)}" data-dragall>${blocks}</div>` : blocks}<button class="dayadd" data-a="${isW?'dayMenu':'sAddDay'}" data-day="${i}" title="Ekle">+</button></div>`;
     }).join('');
     return `<div class="seg"><button data-a="progMode" data-m="weekly" class="${isW?'on':''}">Haftalık</button><button data-a="progMode" data-m="sport" class="${!isW?'on':''}">Spor</button></div>
       <div class="weektitle" style="display:flex;align-items:center;gap:14px">${isW ? weekNav() : weekLabel(0)}${isW ? `<button class="btn sm" style="margin:10px 0 0 auto" data-a="progPhoto">${svg('camera')} Fotoğraftan ekle</button>` : ''}</div>
       <div class="weekgrid">${cols}</div>`;
   },
   notes(){
+    const sec = UI.noteSec || 'ders';
+    if (sec === 'kitap') return `<div style="max-width:760px">${noteSeg()}${booksView()}</div>`;
+    if (sec === 'hedef') return `<div style="max-width:1100px">${noteSeg()}${goalsView(true)}</div>`;
     const courses = sortedCourses();
     const c = UI.course && DB.courses.find(x => x.id === UI.course);
     const notes = c ? sortedNotes(c) : [];
     const card = n => inSel('note')
       ? `<button class="notecard ${UI.selSet.has(n.id)?'picked':''}" data-a="selPick" data-id="${n.id}"><span class="check sm ${UI.selSet.has(n.id)?'on':''}"></span><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<p>${esc(n.body.slice(0,300))}</p>` : ''}<small>${shortDate(n.updated || n.created)}</small></button>`
-      : `<button class="notecard" data-a="noteEdit" data-id="${n.id}"><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<p>${esc(n.body.slice(0,300))}</p>` : ''}<small>${shortDate(n.updated || n.created)}</small></button>`;
-    return `<div class="split"><div class="pl">
+      : `<button class="notecard" data-a="noteEdit" data-id="${n.id}"><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<p>${esc(n.body.slice(0,300))}</p>` : ''}<small>${shortDate(n.updated || n.created)} ${attCount(n)}</small></button>`;
+    return `${noteSeg()}<div class="split" style="margin-top:12px"><div class="pl">
         ${inSel('course') ? selBar(courses.map(k => k.id)) : ''}
         <div class="list" ${inSel('course') ? 'style="margin-top:12px"' : ''}>${courses.length ? courses.map(k => courseRow(k, c && k.id === c.id)).join('')
           : '<div class="empty"><i>Henüz ders yok.</i>Sağ üstteki + ile bir ders ekle.</div>'}</div>
-      </div><div class="pr">${c ? `${inSel('note') ? selBar(notes.map(n => n.id)) + '<div style="height:14px"></div>' : ''}<div class="ph"><h2>${esc(c.name)}</h2><button class="btn sm" data-a="courseEdit" data-id="${c.id}">Düzenle</button><button class="btn sm" data-a="noteAdd">+ Not</button></div>
+      </div><div class="pr">${c ? `${inSel('note') ? selBar(notes.map(n => n.id)) + '<div style="height:14px"></div>' : ''}<div class="ph"><h2>${esc(c.name)}</h2>${notes.length > 1 ? `<button class="btn sm" data-a="aiSortNotes">${svg('sparkle')}Sırala</button>` : ''}<button class="btn sm" data-a="courseEdit" data-id="${c.id}">Düzenle</button><button class="btn sm" data-a="noteAdd">+ Not</button></div>
           ${notes.length ? `<div class="notegrid">${notes.map(card).join('')}</div>` : placeholder('Henüz not yok.', '+ Not ile ilk notunu ekle.')}`
         : placeholder('Bir ders seç.')}</div></div>`;
   },
@@ -943,7 +994,7 @@ const VIEWS = {
     return `${heroCard()}
       <div class="sh">Bugün <button data-a="goProg" data-m="weekly">Program</button></div>
       ${plan.length ? `<div class="list">${timeline(plan, true, false)}</div>` : `<div class="list"><div class="empty"><i>Bugün boş.</i></div></div>`}
-      <div class="sh">Yaklaşan</div>${upcomingList()}
+      <div class="sh">Yaklaşan</div>${upcomingDays()}
       <div class="sh">Son notlar <button data-a="tab" data-k="notes">Tümü</button></div>${recentNotes()}`;
   },
 
@@ -972,17 +1023,20 @@ const VIEWS = {
   },
 
   notes(){
+    const sec = UI.noteSec || 'ders';
+    if (sec === 'kitap') return noteSeg() + booksView();
+    if (sec === 'hedef') return noteSeg() + goalsView(false);
     if (UI.course){
       const c = DB.courses.find(x => x.id === UI.course);
       if (!c){ UI.course = null; return VIEWS.notes(); }
       const notes = sortedNotes(c);
       return `
         ${inSel('note') ? selBar(notes.map(n => n.id)) : ''}
-        <div class="sh">${notes.length} not <button data-a="courseEdit" data-id="${c.id}">Dersi düzenle</button></div>
+        <div class="sh">${notes.length} not <span class="shbtns">${notes.length > 1 ? `<button data-a="aiSortNotes">${svg('sparkle')}Sırala</button>` : ''}<button data-a="courseEdit" data-id="${c.id}">Düzenle</button></span></div>
         <div class="list">${notes.length ? notes.map(noteRow).join('') : '<div class="empty"><i>Henüz not yok.</i>Sağ üstteki + ile ilk notunu ekle.</div>'}</div>`;
     }
     const cs = sortedCourses();
-    return `
+    return `${noteSeg()}
       ${inSel('course') ? selBar(cs.map(c => c.id)) : ''}
       <div class="list" ${inSel('course') ? 'style="margin-top:12px"' : ''}>${cs.length ? cs.map(c => courseRow(c)).join('') : '<div class="empty"><i>Henüz ders yok.</i>Sağ üstteki + ile bir ders ekle.</div>'}</div>`;
   },
@@ -1085,6 +1139,7 @@ function heroCard(){
     ${next ? `<div class="hero-n">Sonra: <b>${esc(next.title)}</b> · ${esc(next.time)}</div>` : ''}`;
   else if (next) body = `<div class="hero-lab">SIRADAKİ · ${relMin(toMin(next.time) - toMin(now))} sonra</div><div class="hero-t">${esc(next.title)}</div><div class="hero-m">${esc(next.time + (next.end ? '–' + next.end : ''))}${next.note ? ' · ' + esc(next.note) : ''}</div>`;
   else if (untimed.length) body = `<div class="hero-lab">BUGÜN YAPILACAK</div><div class="hero-t">${esc(untimed[0].title)}</div>${untimed.length > 1 ? `<div class="hero-m">ve ${untimed.length - 1} iş daha</div>` : ''}`;
+  else if (items.length && done < items.length) body = `<div class="hero-lab">BUGÜN</div><div class="hero-t"><i>Günün işleri geride kaldı.</i></div><div class="hero-m">${items.length - done} iş işaretlenmedi</div>`;
   else body = items.length ? `<div class="hero-lab">BUGÜN</div><div class="hero-t"><i>Bugünlük bu kadar.</i></div>` : `<div class="hero-lab">BUGÜN</div><div class="hero-t"><i>Boş bir gün.</i></div><div class="hero-m">Programına bir şey eklemek için Program sekmesine geç.</div>`;
   return `<div class="hero">${body}${bar}</div>`;
 }
@@ -1102,16 +1157,313 @@ function recentNotes(){
 }
 setInterval(() => { if (DB && UI.tab === 'home' && !document.hidden && $('#sheet').hidden) render(); }, 60000);
 
+
+/* =========================================================
+   Sıralama (sürükle-bırak) — gün içi kendi sıran
+   ========================================================= */
+const tMin = t => t ? toMin(t) : 1e4;
+const sortKey = p => p.pos != null ? p.pos : tMin(p.time);
+const sortDay = arr => [...arr].sort((a, b) => sortKey(a) - sortKey(b) || (a.time || '99').localeCompare(b.time || '99'));
+function reorderDay(ds, ids){
+  const d = new Date(ds + 'T12:00'), wi = (d.getDay() + 6) % 7;
+  const all = [...DB.weekly[wi], ...DB.events.filter(e => e.date === ds)];
+  let prev = -1;
+  ids.forEach(id => { const p = all.find(x => x.id === id); if (!p) return;
+    const t = p.time ? toMin(p.time) : null;
+    p.pos = (t != null && t > prev) ? t : prev + 0.5; prev = p.pos; });
+  persist(); render();
+}
+(function dragEngine(){
+  let it = null, box = null, grabY = 0, sy = 0, started = false;
+  document.addEventListener('pointerdown', e => {
+    const grip = e.target.closest('[data-grip]');
+    const blk = !grip && e.target.closest('[data-dragall] > [data-sid]');
+    if (!grip && !blk) return;
+    if (blk && e.target.closest('.pchk')) return;
+    it = (grip ? grip.closest('[data-sid]') : blk); box = it.parentElement;
+    const r = it.getBoundingClientRect(); grabY = e.clientY - r.top; sy = e.clientY; started = !!grip;
+    if (grip){ e.preventDefault(); begin(); }
+  });
+  function begin(){ started = true; it.classList.add('dragging'); box.classList.add('sorting'); }
+  document.addEventListener('pointermove', e => {
+    if (!it) return;
+    if (!started){ if (Math.abs(e.clientY - sy) > 6) begin(); else return; }
+    e.preventDefault();
+    it.style.transform = '';
+    const prev = it.previousElementSibling, next = it.nextElementSibling;
+    if (prev && prev.dataset.sid){ const pr = prev.getBoundingClientRect(); if (e.clientY < pr.top + pr.height / 2) box.insertBefore(it, prev); }
+    if (next && next.dataset.sid){ const nr = next.getBoundingClientRect(); if (e.clientY > nr.top + nr.height / 2) box.insertBefore(next, it); }
+    const top = it.getBoundingClientRect().top;
+    it.style.transform = `translateY(${e.clientY - grabY - top}px)`;
+  }, {passive:false});
+  const end = () => {
+    if (!it) return;
+    const was = started; it.style.transform = ''; it.classList.remove('dragging'); box.classList.remove('sorting');
+    if (was){ window.__drag = Date.now(); const ids = [...box.children].filter(c => c.dataset.sid).map(c => c.dataset.sid); reorderDay(box.dataset.sortable, ids); }
+    it = null; box = null; started = false;
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();
+
+/* =========================================================
+   Yaklaşan: sonraki 2 gün, güne göre gruplu
+   ========================================================= */
+function upcomingDays(){
+  const out = [];
+  for (let k = 1; k <= 2; k++){
+    const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate() + k);
+    const wi = (d.getDay() + 6) % 7, off = Math.floor((todayIdx() + k) / 7);
+    const items = dayItems(wi, off);
+    out.push(`<div class="list dayblock"><div class="dayhead"><b>${k === 1 ? 'Yarın' : DAYS[wi]}</b><span>${k === 1 ? DAYS[wi] + ', ' : ''}${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
+      ${items.length ? items.map(p => `<button class="uprow" data-a="goDay" data-w="${wi}" data-off="${off}"><span class="tmx">${esc(p.time || '·')}</span><span class="tt">${esc(p.title)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span></button>`).join('')
+        : '<div class="uprow empty-row">Boş</div>'}</div>`);
+  }
+  return out.join('');
+}
+
+/* =========================================================
+   Ekler (PDF / fotoğraf): cihazda şifreli, senkronda ayrı gizli gist
+   ========================================================= */
+function fdb(){ return new Promise((res, rej) => { const r = indexedDB.open('iyf-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function fGet(id){ const d = await fdb(); return new Promise((res, rej) => { const q = d.transaction('f').objectStore('f').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function fPut(id, v){ const d = await fdb(); return new Promise((res, rej) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+async function fDel(id){ const d = await fdb(); return new Promise(res => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').delete(id); t.oncomplete = () => res(); t.onerror = () => res(); }); }
+async function encBuf(key, buf){ const iv = crypto.getRandomValues(new Uint8Array(12)); return {iv, ct: await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, buf)}; }
+async function decBuf(key, iv, ct){ return crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct); }
+async function compressImage(file){
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(b => res(b), 'image/jpeg', 0.82));
+}
+async function storeAttachment(file){
+  const isImg = /^image\//.test(file.type), isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (!isImg && !isPdf) throw new Error('Sadece PDF ve fotoğraf eklenebilir');
+  const blob = isImg ? await compressImage(file) : file;
+  if (blob.size > 5 * 1024 * 1024) throw new Error(`${file.name} çok büyük (en fazla 5 MB)`);
+  const id = uid(), buf = await blob.arrayBuffer();
+  const {iv, ct} = await encBuf(KEY, buf);
+  await fPut(id, {iv, ct});
+  return {id, name: isImg && !/\.(jpe?g)$/i.test(file.name) ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name, type: isImg ? 'image/jpeg' : 'application/pdf', size: blob.size, up:false};
+}
+async function filesGist(){
+  if (SYNC.filesGist && SYNC.filesOwner) return SYNC.filesGist;
+  const list = await gh('/gists?per_page=100');
+  let g = list.find(x => x.files && x.files['iyf-files.json']);
+  if (!g) g = await gh('/gists', {method:'POST', body:JSON.stringify({description:'IYF dosyalar (şifreli)', public:false, files:{'iyf-files.json':{content:'IYF ekleri — uçtan uca şifreli'}}})});
+  SYNC.filesGist = g.id; SYNC.filesOwner = g.owner && g.owner.login; await idbSet('sync', SYNC);
+  return g.id;
+}
+async function uploadAttachment(meta){
+  if (!SYNC || meta.up) return;
+  const rec = await fGet(meta.id); if (!rec) return;
+  const plain = await decBuf(KEY, rec.iv, rec.ct);
+  const {iv, ct} = await encBuf(SYNC.key, plain);
+  const content = b64(iv) + '.' + b64(ct);
+  const gid = await filesGist();
+  await gh('/gists/' + gid, {method:'PATCH', body:JSON.stringify({files:{['f-' + meta.id]:{content}}})});
+  meta.up = true;
+}
+async function downloadAttachment(meta){
+  if (!SYNC) throw new Error('Bu dosya diğer cihazda; görmek için senkronu aç');
+  const gid = await filesGist();
+  let txt;
+  if (SYNC.filesOwner){ const r = await fetch(`https://gist.githubusercontent.com/${SYNC.filesOwner}/${gid}/raw/f-${meta.id}?t=${Date.now()}`, {cache:'no-store'}); if (r.ok) txt = await r.text(); }
+  if (!txt){ const g = await gh('/gists/' + gid); const f = g.files['f-' + meta.id]; if (!f) throw new Error('Bu dosya diğer cihazdan henüz yüklenmedi'); txt = f.truncated ? await (await fetch(f.raw_url, {cache:'no-store'})).text() : f.content; }
+  const [ivs, cts] = txt.trim().split('.');
+  const plain = await decBuf(SYNC.key, ub64(ivs), ub64(cts));
+  const {iv, ct} = await encBuf(KEY, plain); await fPut(meta.id, {iv, ct});
+}
+async function deleteAttachment(meta){
+  await fDel(meta.id);
+  if (SYNC && meta.up){ try { const gid = await filesGist(); await gh('/gists/' + gid, {method:'PATCH', body:JSON.stringify({files:{['f-' + meta.id]:null}})}); } catch {} }
+}
+async function attachmentBlob(meta){
+  let rec = await fGet(meta.id);
+  if (!rec){ toast('İndiriliyor…'); await downloadAttachment(meta); rec = await fGet(meta.id); }
+  return new Blob([await decBuf(KEY, rec.iv, rec.ct)], {type: meta.type});
+}
+async function openAttachment(meta){
+  try {
+    const blob = await attachmentBlob(meta), url = URL.createObjectURL(blob);
+    if (meta.type.startsWith('image/')){
+      const v = $('#viewer'); v.innerHTML = `<button class="vclose" data-a="viewerClose">Kapat</button><img src="${url}" alt="">`; v.hidden = false;
+    } else { const w = window.open(url, '_blank'); if (!w){ const a = document.createElement('a'); a.href = url; a.download = meta.name; a.click(); } }
+  } catch(e){ toast(e.message === 'Failed to fetch' ? 'İnternet bağlantısı yok' : e.message); }
+}
+let uploading = false;
+async function syncPendingUploads(){
+  if (!SYNC || !DB || uploading) return;
+  uploading = true;
+  try { await _uploadPending(); } finally { uploading = false; }
+}
+async function _uploadPending(){
+  const metas = allAttachments().filter(m => !m.up), done = new Set();
+  for (const m of metas){ try { if (await fGet(m.id)){ await uploadAttachment({...m}); done.add(m.id); } } catch {} }
+  if (done.size){ allAttachments().forEach(m => { if (done.has(m.id)) m.up = true; }); persist(); }
+}
+function allAttachments(){
+  const out = [];
+  DB.courses.forEach(c => c.notes.forEach(n => (n.files || []).forEach(f => out.push(f))));
+  DB.books.forEach(b => (b.files || []).forEach(f => out.push(f)));
+  DB.goals.forEach(g => (g.files || []).forEach(f => out.push(f)));
+  return out;
+}
+const fsize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function filesField(list){
+  sheetExtra.files = [...(list || [])]; sheetExtra.filesRemoved = [];
+  return `<label class="f">Ekler</label><div class="atts" id="atts">${attChips()}</div>
+    <button type="button" class="btn ghost attadd" data-a="attAdd">${svg('clip')} PDF ya da fotoğraf ekle</button>`;
+}
+function attChips(){
+  const fs = sheetExtra.files || [];
+  return fs.length ? fs.map((f, i) => `<div class="att"><button type="button" class="attopen" data-a="attOpen" data-i="${i}">${svg(f.type.startsWith('image/') ? 'image' : 'pdf')}<span>${esc(f.name)}</span><small>${fsize(f.size)}</small></button><button type="button" class="attx" data-a="attRemove" data-i="${i}" aria-label="Kaldır">×</button></div>`).join('') : '<div class="hint" style="margin:0">Ek yok.</div>';
+}
+const attCount = o => (o.files && o.files.length) ? `<span class="clip">${svg('clip')}${o.files.length}</span>` : '';
+
+/* =========================================================
+   Kitaplar ve hedefler
+   ========================================================= */
+const BOOK_ST = [['okunacak','Okunacak'],['okunuyor','Okunuyor'],['okundu','Okundu']];
+function bookForm(b){
+  formSheet({
+    title: b ? 'Kitabı düzenle' : 'Yeni kitap',
+    fields: [
+      {name:'title', label:'Kitap', value:b?.title, placeholder:'Örn. Ulusların Düşüşü'},
+      {name:'author', label:'Yazar', value:b?.author},
+      {name:'status', label:'Durum', type:'select', value:b?.status || 'okunacak', options:BOOK_ST},
+      {name:'note', label:'Not', type:'textarea', value:b?.note},
+      {type:'files', value:b?.files},
+    ],
+    onSave: v => {
+      if (!v.title) { toast('Kitap adı gerekli'); return false; }
+      v.files = sheetExtra.files; finishFiles();
+      if (b) Object.assign(b, v); else DB.books.push({id:uid(), ...v, created:Date.now()});
+      afterFilesSave();
+    },
+    onDelete: b && (() => { (b.files || []).forEach(deleteAttachment); DB.books = DB.books.filter(x => x.id !== b.id); }),
+  });
+}
+function goalForm(g, horizon){
+  formSheet({
+    title: g ? 'Hedefi düzenle' : 'Yeni hedef',
+    fields: [
+      {name:'title', label:'Hedef', value:g?.title, placeholder:'Örn. Mart sonuna kadar B2 İngilizce'},
+      {name:'horizon', label:'Vade', type:'select', value:g?.horizon || horizon || 'short', options:[['short','Kısa vadeli'],['long','Uzun vadeli']]},
+      {name:'due', label:'Hedef tarih (isteğe bağlı)', type:'date', value:g?.due},
+      {name:'note', label:'Not / adımlar', type:'textarea', value:g?.note},
+      {type:'files', value:g?.files},
+    ],
+    onSave: v => {
+      if (!v.title) { toast('Hedef gerekli'); return false; }
+      v.files = sheetExtra.files; finishFiles();
+      if (g) Object.assign(g, v); else DB.goals.push({id:uid(), ...v, done:false, created:Date.now()});
+      afterFilesSave();
+    },
+    onDelete: g && (() => { (g.files || []).forEach(deleteAttachment); DB.goals = DB.goals.filter(x => x.id !== g.id); }),
+  });
+}
+function finishFiles(){ (sheetExtra.filesRemoved || []).forEach(deleteAttachment); }
+function afterFilesSave(){ setTimeout(() => syncPendingUploads(), 300); }
+function bookRow(b){
+  const inner = `<div class="t"><b>${esc(b.title)}</b><small>${esc(b.author || '—')}</small></div>${attCount(b)}`;
+  if (inSel('book')) return `<button class="item" data-a="selPick" data-id="${b.id}"><span class="check sm ${UI.selSet.has(b.id)?'on':''}"></span>${inner}</button>`;
+  return `<div class="sw"><button class="sw-del" data-a="bookDelAsk" data-id="${b.id}">${svg('trash')}Sil</button><button class="item" data-a="bookEdit" data-id="${b.id}">${inner}<span class="chev">›</span></button></div>`;
+}
+function goalRow(g){
+  const sub = (g.due || g.note) ? `<small>${g.due ? 'Hedef: ' + esc(new Date(g.due + 'T12:00').toLocaleDateString('tr-TR', {day:'numeric', month:'long', year:'numeric'})) : ''}${g.due && g.note ? ' · ' : ''}${esc((g.note || '').split('\n')[0].slice(0, 60))}</small>` : '';
+  const t = `<b>${esc(g.title)}</b>${sub}`;
+  if (inSel('goal')) return `<button class="item" data-a="selPick" data-id="${g.id}"><span class="check sm ${UI.selSet.has(g.id)?'on':''}"></span><div class="t">${t}</div>${attCount(g)}</button>`;
+  return `<div class="sw"><button class="sw-del" data-a="goalDelAsk" data-id="${g.id}">${svg('trash')}Sil</button><div class="item ${g.done?'done':''}"><button class="check ${g.done?'on':''}" data-a="goalDone" data-id="${g.id}" aria-label="Tamamlandı"></button><div class="t" data-a="goalEdit" data-id="${g.id}" style="cursor:pointer">${t}</div>${attCount(g)}</div></div>`;
+}
+function booksView(){
+  const bs = DB.books;
+  if (!bs.length) return `<div class="list" style="margin-top:12px"><div class="empty"><i>Okuma listen boş.</i>Sağ üstteki + ile kitap ekle.</div></div>`;
+  return (inSel('book') ? selBar(bs.map(b => b.id)) : '') + BOOK_ST.map(([k, l]) => { const g = bs.filter(b => (b.status || 'okunacak') === k).sort((a, b) => a.title.localeCompare(b.title, 'tr'));
+    return g.length ? `<div class="sh">${l} <span class="badge">${g.length}</span></div><div class="list">${g.map(bookRow).join('')}</div>` : ''; }).join('');
+}
+function goalsView(desk){
+  const sec = (h, l) => { const g = DB.goals.filter(x => (x.horizon || 'short') === h).sort((a, b) => (a.done - b.done) || (a.due || '9').localeCompare(b.due || '9'));
+    return `<div><div class="sh">${l} <button data-a="goalAddH" data-h="${h}">Ekle</button></div><div class="list">${g.length ? g.map(goalRow).join('') : '<div class="empty"><i>Henüz hedef yok.</i></div>'}</div></div>`; };
+  const bar = inSel('goal') ? selBar(DB.goals.map(g => g.id)) : '';
+  return bar + (desk ? `<div class="cols2" style="grid-template-columns:1fr 1fr">${sec('short','Kısa vadeli')}${sec('long','Uzun vadeli')}</div>` : sec('short','Kısa vadeli') + sec('long','Uzun vadeli'));
+}
+const noteSeg = () => `<div class="seg"><button data-a="noteSec" data-m="ders" class="${(UI.noteSec||'ders')==='ders'?'on':''}">Dersler</button><button data-a="noteSec" data-m="kitap" class="${UI.noteSec==='kitap'?'on':''}">Kitaplar</button><button data-a="noteSec" data-m="hedef" class="${UI.noteSec==='hedef'?'on':''}">Hedefler</button></div>`;
+
+/* =========================================================
+   Yapay zekâ: notları içeriğe göre sırala
+   ========================================================= */
+async function aiSortCourse(c){
+  const notes = sortedNotes(c);
+  const payload = notes.map((n, i) => ({i, baslik:n.title || '', icerik:(n.body || '').slice(0, 500), ekler:(n.files || []).map(f => f.name)}));
+  const prompt = `Aşağıdakiler "${c.name}" dersine ait notlar. Bunları içeriklerine göre en mantıklı çalışma/işleniş sırasına diz: hafta, ünite, bölüm ya da konu numarası varsa ona göre; yoksa temel konudan ileri konuya doğru. Sadece şu JSON'u döndür: {"order":[notların i değerleri, yeni sırayla]}
+Notlar:
+${JSON.stringify(payload)}`;
+  const j = await anthropic('/v1/messages', {method:'POST', body:JSON.stringify({model:AI.model, max_tokens:1000, messages:[{role:'user', content:prompt}]})});
+  const txt = (j.content || []).map(x => x.text || '').join('');
+  const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yapay zekâ cevabı okunamadı');
+  const order = (JSON.parse(m[0]).order || []).map(Number).filter(i => notes[i]);
+  const seen = new Set(order); notes.forEach((_, i) => { if (!seen.has(i)) order.push(i); });
+  order.forEach((i, k) => { notes[i].pos = k; });
+}
+
+/* =========================================================
+   Yapay zekâ ile toplu şifre ayrıştırma (şifreler maskelenir)
+   ========================================================= */
+function maskLine(s){
+  const em = s.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
+  if (em) return `«e-posta: •••@${em[1]}»`;
+  return `«gizli: ${s.length} karakter${/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(s) ? ', harf' : ''}${/\d/.test(s) ? ', rakam' : ''}${/[^\w\sÇĞİÖŞÜçğıöşü]/.test(s) ? ', sembol' : ''}»`;
+}
+async function aiParseBulk(text){
+  const blocks = text.replace(/\r/g,'').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length);
+  const out = [], lines = {}, shown = [];
+  let n = 0;
+  blocks.forEach(bl => {
+    const cards = parseCards(bl); if (cards){ out.push(...cards); return; }
+    shown.push('---');
+    bl.forEach((l, j) => {
+      const id = 'L' + (++n), kv = splitKV(l);
+      lines[id] = kv ? kv[1] : l;
+      let disp;
+      if (kv){ const c = cat(kv[0]); disp = `${kv[0]}: ${c === 'url' || c === 'title' || (!c && j === 0 && !/\d/.test(kv[1])) ? kv[1] : maskLine(kv[1])}`; }
+      else if (DOMAIN.test(l) && !/@/.test(l) && !/\s/.test(l)) disp = l;
+      else if (j === 0 && !/@/.test(l) && l.length <= 40) disp = l;
+      else disp = maskLine(l);
+      shown.push(`${id}: ${disp}`);
+    });
+  });
+  if (!n) return out;
+  const prompt = `Aşağıda bir not uygulamasından kopyalanmış şifre kayıtları var. Gizlilik için kullanıcı adları ve şifreler «gizli» etiketiyle maskelendi, sadece şekilleri görünüyor. Her satırın kimliği var (L1, L2…). "---" yeni bir not bloğu demek, ama bir blokta birden çok kayıt olabilir.
+Kayıtları ayır ve her biri için ver:
+- title: hizmetin doğru marka adı (örn. "insta" → "Instagram"). Başlık hiç yoksa kullanıcı adının e-posta alan adından ya da bağlamdan tahmin et; tahmin edemezsen "Başlıksız".
+- url: hizmetin ana alan adı (örn. instagram.com, ziraatbank.com.tr); emin değilsen "".
+- category: ${CATS.map(c => '"' + c + '"').join(', ')} içinden biri.
+- user: kullanıcı adı/e-posta olan satırın kimliği ya da "".
+- pass: şifre olan satırın kimliği ya da "". (Etiketsiz kayıtlarda genelde kullanıcı adı önce, şifre sonra gelir; e-posta görünümlü satır kullanıcıdır.)
+- note: diğer bilgi satırlarının kimlikleri listesi.
+Sadece şu JSON'u döndür: {"items":[{"title":"","url":"","category":"","user":"","pass":"","note":[]}]}
+Satırlar:
+${shown.join('\n')}`;
+  const j = await anthropic('/v1/messages', {method:'POST', body:JSON.stringify({model:AI.model, max_tokens:4000, messages:[{role:'user', content:prompt}]})});
+  const txt = (j.content || []).map(x => x.text || '').join('');
+  const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('Yapay zekâ cevabı okunamadı');
+  const val = id => (id && lines[id] != null) ? lines[id] : '';
+  (JSON.parse(m[0]).items || []).forEach(r => out.push({kind:'pw', title:(r.title || 'Başlıksız').trim(), user:val(r.user), pass:val(r.pass), url:(r.url || '').trim(), category: CATS.includes(r.category) ? r.category : '', note:(r.note || []).map(val).filter(Boolean).join('\n')}));
+  return out;
+}
+
 function timeline(items, isToday, editable, ds = localDate()){
   const now = new Date(), nowS = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-  return `<div class="tl">${items.map(p => {
+  return `<div class="tl" ${editable ? `data-sortable="${ds}"` : ''}>${items.map(p => {
     const end = p.end || p.time, past = isToday && p.time && end < nowS, cur = isToday && p.time && p.time <= nowS && (!p.end || p.end > nowS);
     const tag = editable ? 'button' : 'div', dn = isPDone(p, ds);
-    return `<${tag} class="ev ${past && !dn?'past':''} ${cur?'now':''} ${dn?'done':''}" ${editable?`data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}"`:''}>
+    return `<${tag} class="ev ${past && !dn?'past':''} ${cur?'now':''} ${dn?'done':''}" ${editable?`data-a="${p.date?'eEdit':'wEdit'}" data-id="${p.id}" data-sid="${p.id}"`:''}>
       <div class="tm">${esc(p.time || '—')}${p.end ? `<small>${esc(p.end)}</small>` : ''}</div>
       <div class="rail"><span class="pchk ${dn?'on':''}" data-a="pDone" data-id="${p.id}" data-ds="${ds}" role="checkbox" aria-checked="${dn}" title="Yapıldı"></span></div>
       <div class="bd"><b>${esc(p.title)}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
-      ${editable ? '<span class="chev" style="align-self:center">›</span>' : '<span></span>'}
+      ${editable ? `<span class="grip" data-grip title="Sürükle">${svg('grip')}</span>` : '<span></span>'}
     </${tag}>`; }).join('')}</div>`;
 }
 
@@ -1168,7 +1520,7 @@ function selBar(ids){
 }
 function startSel(kind){ UI.selMode = true; UI.selKind = kind; UI.selSet = new Set(); render(); }
 function noteRow(n){
-  const inner = `<div class="t"><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<small class="excerpt">${esc(n.body.slice(0,160))}</small>` : ''}</div>`;
+  const inner = `<div class="t"><b>${esc(n.title || 'Başlıksız')}</b>${n.body ? `<small class="excerpt">${esc(n.body.slice(0,160))}</small>` : ''}</div>${attCount(n)}`;
   if (inSel('note')) return `<button class="item" data-a="selPick" data-id="${n.id}"><span class="check sm ${UI.selSet.has(n.id)?'on':''}"></span>${inner}</button>`;
   return `<div class="sw"><button class="sw-del" data-a="noteDelAsk" data-id="${n.id}">${svg('trash')}Sil</button><button class="item" data-a="noteEdit" data-id="${n.id}">${inner}<span class="val" style="font-size:12px;align-self:flex-start;margin-top:2px">${shortDate(n.updated || n.created)}</span></button></div>`;
 }
@@ -1178,9 +1530,11 @@ function courseRow(c, selected){
   return `<div class="sw"><button class="sw-del" data-a="courseDelAsk" data-id="${c.id}">${svg('trash')}Sil</button><button class="item indent ${selected?'sel':''}" data-a="courseOpen" data-id="${c.id}">${inner}<span class="chev">›</span></button></div>`;
 }
 const sortedCourses = () => [...DB.courses].sort((a,b) => a.name.localeCompare(b.name,'tr'));
-const sortedNotes = c => [...c.notes].sort((a,b) => (b.updated||0) - (a.updated||0));
-function delNotes(ids){ const c = DB.courses.find(x => x.id === UI.course); if (!c) return; const s = new Set(ids); c.notes = c.notes.filter(n => !s.has(n.id)); }
-function delCourses(ids){ const s = new Set(ids); DB.courses = DB.courses.filter(c => !s.has(c.id)); if (s.has(UI.course)) UI.course = null; }
+const sortedNotes = c => c.notes.some(n => n.pos != null) ? [...c.notes].sort((a,b) => (a.pos ?? 1e9) - (b.pos ?? 1e9)) : [...c.notes].sort((a,b) => (b.updated||0) - (a.updated||0));
+function delNotes(ids){ const c = DB.courses.find(x => x.id === UI.course); if (!c) return; const s = new Set(ids); c.notes.filter(n => s.has(n.id)).forEach(n => (n.files || []).forEach(deleteAttachment)); c.notes = c.notes.filter(n => !s.has(n.id)); }
+function delCourses(ids){ const s = new Set(ids); DB.courses.filter(c => s.has(c.id)).forEach(c => c.notes.forEach(n => (n.files || []).forEach(deleteAttachment))); DB.courses = DB.courses.filter(c => !s.has(c.id)); if (s.has(UI.course)) UI.course = null; }
+function delBooks(ids){ const s = new Set(ids); DB.books.filter(b => s.has(b.id)).forEach(b => (b.files || []).forEach(deleteAttachment)); DB.books = DB.books.filter(b => !s.has(b.id)); }
+function delGoals(ids){ const s = new Set(ids); DB.goals.filter(g => s.has(g.id)).forEach(g => (g.files || []).forEach(deleteAttachment)); DB.goals = DB.goals.filter(g => !s.has(g.id)); }
 
 function delPasswords(ids){
   const set = new Set(ids);
@@ -1532,7 +1886,7 @@ function bulkPreview(){
   openSheet(`<h2>${items.length} kayıt bulundu</h2><p class="hint">Eklemek istemediklerinin işaretini kaldır. Ekledikten sonra her kaydı tek tek düzenleyebilirsin.</p>
     <div class="list" style="background:var(--card2);margin-top:10px">${items.map((x,i) => `
       <div class="bulkrow"><button class="check ${x.sel?'on':''}" data-a="bulkToggle" data-i="${i}" aria-label="Seç"></button>
-      <div class="t" style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="tag">${x.kind==='card'?'KART':'ŞİFRE'}</span> ${esc(x.kind==='card'?x.name:x.title)}</b>
+      <div class="t" style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="tag">${x.kind==='card'?'KART':esc(x.category || 'ŞİFRE')}</span> ${esc(x.kind==='card'?x.name:x.title)}</b>
       <small style="color:var(--muted)">${x.kind==='card' ? `•••• ${esc(last4(x.number))}${x.exp?' · '+esc(x.exp):''}${x.cvv?' · CVV ✓':''}` : `${esc(x.user||'kullanıcı yok')} · ${esc(maskPw(x.pass))}${x.note?' · +not':''}`}</small></div></div>`).join('')}</div>
     <button class="btn" data-a="bulkSave" ${sel?'':'disabled'}>Seçilenleri ekle (${sel})</button>
     <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`);
@@ -1559,9 +1913,11 @@ const A = {
       ? menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik iş'], ['wAdd','copy','Haftalık plan ekle','Her hafta tekrar eder'], ['progPhoto','camera','Fotoğraftan ekle', AI ? 'Yapay zekâ okur' : 'Ajanda ya da program fotoğrafı'], ['progBulk','paste','Metinden toplu ekle']])
       : menuSheet(DAYS[UI.day], [['sAdd','dumbbell','Egzersiz ekle'], ...(DB.workouts[UI.day].length ? [['sCopy','copy','Bu günü başka güne kopyala']] : [])]);
     if (UI.tab === 'notes'){
+      if (UI.noteSec === 'kitap') return menuSheet('Kitaplar', [['bookAdd','book','Kitap ekle'], ['bookBulk','trash','Toplu sil']]);
+      if (UI.noteSec === 'hedef') return menuSheet('Hedefler', [['goalAddS','plus','Kısa vadeli hedef'], ['goalAddL','plus','Uzun vadeli hedef'], ['goalBulk','trash','Toplu sil']]);
       const cn = (DB.courses.find(c => c.id === UI.course) || {}).name;
       if (isDesk()) return menuSheet('Notlar', [['courseAdd','book','Ders ekle'], ...(UI.course ? [['noteAdd','plus','Yeni not', cn], ['noteBulk','trash','Notları toplu sil', cn]] : []), ['courseBulk','trash','Dersleri toplu sil','İçindeki notlarla birlikte']]);
-      return UI.course ? menuSheet(cn, [['noteAdd','plus','Yeni not'], ['noteBulk','trash','Toplu sil','Silinecek notları seç']])
+      return UI.course ? menuSheet(cn, [['noteAdd','plus','Yeni not'], ['aiSortNotes','sparkle','Yapay zekâ ile sırala','İçeriğe göre'], ['noteBulk','trash','Toplu sil','Silinecek notları seç']])
                        : menuSheet('Notlar', [['courseAdd','book','Ders ekle'], ['courseBulk','trash','Toplu sil','Silinecek dersleri seç']]);
     }
   },
@@ -1585,15 +1941,40 @@ const A = {
   pwBulk: () => { UI.vaultMode = 'pw'; startSel('pw'); },
   noteBulk: () => startSel('note'),
   courseBulk: () => startSel('course'),
+  noteSec: d => { UI.noteSec = d.m; UI.selMode = false; if (d.m !== 'ders') UI.course = isDesk() ? UI.course : null; render(); },
+  bookAdd: () => bookForm(),
+  bookEdit: d => bookForm(DB.books.find(b => b.id === d.id)),
+  bookDelAsk: d => { const b = DB.books.find(x => x.id === d.id); if (!b) return; confirmSheet(`"${b.title}" listeden silinecek. Onaylıyor musun?`, () => delBooks([b.id]), 'Evet, sil'); },
+  goalAddS: () => goalForm(null, 'short'),
+  goalAddL: () => goalForm(null, 'long'),
+  goalAddH: d => goalForm(null, d.h),
+  goalEdit: d => goalForm(DB.goals.find(g => g.id === d.id)),
+  goalDone: d => { const g = DB.goals.find(x => x.id === d.id); if (g){ g.done = !g.done; persist(); render(); } },
+  goalDelAsk: d => { const g = DB.goals.find(x => x.id === d.id); if (!g) return; confirmSheet(`"${g.title}" hedefi silinecek. Onaylıyor musun?`, () => delGoals([g.id]), 'Evet, sil'); },
+  goDay: d => { UI.tab = 'program'; UI.progMode = 'weekly'; UI.day = +d.w; UI.weekOff = +d.off; render(); scrollTo(0,0); },
+  attAdd: () => $('#attInput').click(),
+  attOpen: d => openAttachment(sheetExtra.files[+d.i]),
+  attRemove: d => { const f = sheetExtra.files.splice(+d.i, 1)[0]; if (f) sheetExtra.filesRemoved.push(f); $('#atts').innerHTML = attChips(); },
+  viewerClose: () => { const v = $('#viewer'); v.hidden = true; const img = v.querySelector('img'); if (img) URL.revokeObjectURL(img.src); v.innerHTML = ''; },
+  aiSortNotes: async () => {
+    const c = DB.courses.find(x => x.id === UI.course); if (!c) return;
+    if (!AI) return menuSheet('Yapay zekâ kapalı', [['aiSetup','key','API anahtarı ekle','Ayarlar > Yapay zekâ']]);
+    if (c.notes.length < 2) return toast('Sıralanacak not yok');
+    toast('Yapay zekâ sıralıyor…');
+    try { await aiSortCourse(c); persist(); render(); toast('Notlar içeriğe göre sıralandı'); }
+    catch(e){ toast(e.message === 'Failed to fetch' ? 'İnternet bağlantısı yok' : e.message); }
+  },
+  bookBulk: () => startSel('book'),
+  goalBulk: () => startSel('goal'),
   selPick: d => { UI.selSet.has(d.id) ? UI.selSet.delete(d.id) : UI.selSet.add(d.id); if (UI.selKind === 'pw') $('#pwList').innerHTML = pwList(); else render(); },
   selAll: () => { const ids = UI.visibleIds || []; const all = ids.every(id => UI.selSet.has(id)); ids.forEach(id => all ? UI.selSet.delete(id) : UI.selSet.add(id)); if (UI.selKind === 'pw') $('#pwList').innerHTML = pwList(); else render(); },
   selCancel: () => { UI.selMode = false; UI.selSet = new Set(); render(); },
   selDel: () => {
     const n = UI.selSet.size, ids = [...UI.selSet], k = UI.selKind; if (!n) return;
-    const noun = {pw:'şifre', note:'not', course:'ders'}[k];
+    const noun = {pw:'şifre', note:'not', course:'ders', book:'kitap', goal:'hedef'}[k];
     const extra = k === 'course' ? ` İçlerindeki ${DB.courses.filter(c => UI.selSet.has(c.id)).reduce((a, c) => a + c.notes.length, 0)} not da silinir.` : '';
     confirmSheet(`${n} ${noun} kalıcı olarak silinecek.${extra} Onaylıyor musun?`, () => {
-      (k === 'pw' ? delPasswords : k === 'note' ? delNotes : delCourses)(ids);
+      ({pw:delPasswords, note:delNotes, course:delCourses, book:delBooks, goal:delGoals})[k](ids);
       UI.selMode = false; UI.selSet = new Set(); toast(`${n} ${noun} silindi`);
     }, `Evet, ${n} ${noun} sil`);
   },
@@ -1626,8 +2007,14 @@ const A = {
     <textarea class="input" id="bulkText" style="min-height:240px" placeholder="Instagram&#10;yahya@gmail.com&#10;sifre123&#10;&#10;Ziraat kart&#10;4111 1111 1111 1111&#10;12/28 CVV 123"></textarea>
     <button class="btn" data-a="bulkParse">Ayrıştır</button>
     <button class="btn ghost" data-a="closeSheet">Vazgeç</button>`),
-  bulkParse: () => {
-    const items = parseBulk($('#bulkText').value);
+  bulkParse: async () => {
+    const text = $('#bulkText').value;
+    if (AI && text.trim()){
+      openSheet(`<h2>Ayrıştırılıyor…</h2><p class="hint">Yapay zekâ kayıtları ayırıyor. Şifreler ve kullanıcı adları maskelenerek gönderilir.</p><div style="height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin:16px 0"><i style="display:block;height:100%;width:40%;background:var(--accent);animation:slide 1.2s ease-in-out infinite alternate"></i></div>`);
+      try { const items = await aiParseBulk(text); if (items.length){ items.forEach(x => x.sel = true); sheetExtra.bulk = items; return bulkPreview(); } }
+      catch(e){ toast('Yapay zekâ olmadı, normal ayrıştırıldı'); }
+    }
+    const items = parseBulk(text);
     if (!items.length) return toast('Kayıt bulunamadı');
     items.forEach(x => x.sel = true);
     sheetExtra.bulk = items; bulkPreview();
@@ -1790,7 +2177,7 @@ const A = {
       if (!v.token.trim()) return toast('Anahtar gerekli');
       if (v.pass.length < 6) return toast('Parola en az 6 karakter');
       const btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Bağlanıyor…';
-      try { const existed = await connectSync(v.token, v.pass); closeSheet(); render(); toast(existed ? 'Bağlandı, veriler birleştirildi' : 'Senkron başlatıldı'); }
+      try { const existed = await connectSync(v.token, v.pass); closeSheet(); render(); syncPendingUploads(); toast(existed ? 'Bağlandı, veriler birleştirildi' : 'Senkron başlatıldı'); }
       catch(e){ toast(e.message); btn.disabled = false; btn.textContent = 'Bağla'; }
     });
   },
@@ -1800,6 +2187,7 @@ const A = {
 };
 
 document.addEventListener('click', e => {
+  if (Date.now() - (window.__drag || 0) < 350 && e.target.closest('[data-sid]')) { e.preventDefault(); return; }
   if (e.target.closest('.sw') && !e.target.closest('.sw-del')){
     if (Date.now() - (window.__swb || 0) < 350) { e.preventDefault(); return; }
     const o = e.target.closest('.sw.open'); if (o){ o.classList.remove('open'); e.preventDefault(); return; }
@@ -1810,6 +2198,11 @@ document.addEventListener('click', e => {
   A[el.dataset.a](el.dataset, el, e);
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'attInput' && e.target.files.length) {
+    const files = [...e.target.files]; e.target.value = '';
+    (async () => { for (const f of files){ try { const m = await storeAttachment(f); (sheetExtra.files = sheetExtra.files || []).push(m); const box = $('#atts'); if (box) box.innerHTML = attChips(); } catch(err){ toast(err.message); } } })();
+    return;
+  }
   if (e.target.id === 'progImg' && e.target.files[0]) { progFromPhoto(e.target.files[0]); e.target.value = ''; return; }
   if (e.target.id === 'bkFile' && e.target.files[0]) {
     const f = e.target.files[0];
@@ -1842,7 +2235,7 @@ document.addEventListener('change', e => {
 function mergeDB(base, inc){
   inc = migrate(inc);
   const add = (a, b) => { const ids = new Set(a.map(x => x.id)); b.forEach(x => { if (!ids.has(x.id)) a.push(x); }); };
-  add(base.passwords, inc.passwords); add(base.cards, inc.cards); add(base.events, inc.events);
+  add(base.passwords, inc.passwords); add(base.cards, inc.cards); add(base.events, inc.events); add(base.books, inc.books); add(base.goals, inc.goals);
   for (let i = 0; i < 7; i++){ add(base.weekly[i], inc.weekly[i]); add(base.workouts[i], inc.workouts[i]); }
   inc.courses.forEach(c => { const ex = base.courses.find(x => x.id === c.id) || base.courses.find(x => x.name === c.name); if (ex) add(ex.notes, c.notes); else base.courses.push(c); });
   return base;
@@ -1869,6 +2262,16 @@ function cardForm(c){
     onDelete: c && (() => { DB.cards = DB.cards.filter(x => x.id !== c.id); }),
   });
 }
+async function enrichPw(p){
+  try {
+    const [r] = await aiClassify([{title:p.title, url:p.url}]);
+    if (!r) return;
+    let ch = false;
+    if (!p.url && r.url){ p.url = r.url; ch = true; }
+    if (!p.category && CATS.includes(r.category)){ p.category = r.category; ch = true; }
+    if (ch){ persist(); render(); toast('Yapay zekâ site ve kategoriyi ekledi'); }
+  } catch {}
+}
 function pwForm(p){
   formSheet({
     title: p ? 'Şifreyi düzenle' : 'Yeni şifre',
@@ -1883,7 +2286,7 @@ function pwForm(p){
     onSave: v => {
       if (!v.title) { toast('Başlık gerekli'); return false; }
       if (p) Object.assign(p, v, {updated:Date.now()});
-      else DB.passwords.push({id:uid(), ...v, created:Date.now(), updated:Date.now()});
+      else { const np = {id:uid(), ...v, created:Date.now(), updated:Date.now()}; DB.passwords.push(np); if (AI && (!v.url || !v.category)) enrichPw(np); }
     },
     onDelete: p && (() => { DB.passwords = DB.passwords.filter(x => x.id !== p.id); }),
   });
@@ -1943,18 +2346,21 @@ function noteForm(n){
   const c = DB.courses.find(x => x.id === UI.course);
   formSheet({
     title: n ? 'Notu düzenle' : 'Yeni not',
-    fields: [{name:'title', label:'Başlık', value:n?.title, placeholder:'Örn. Keynesyen model'}, {name:'body', label:'Not', type:'textarea', value:n?.body}],
+    fields: [{name:'title', label:'Başlık', value:n?.title, placeholder:'Örn. Keynesyen model'}, {name:'body', label:'Not', type:'textarea', value:n?.body}, {type:'files', value:n?.files}],
     onSave: v => {
-      if (!v.title && !v.body.trim()) { toast('Boş not kaydedilmez'); return false; }
+      v.files = sheetExtra.files;
+      if (!v.title && !v.body.trim() && !v.files.length) { toast('Boş not kaydedilmez'); return false; }
+      finishFiles();
       if (n) Object.assign(n, v, {updated:Date.now()});
       else c.notes.push({id:uid(), ...v, created:Date.now(), updated:Date.now()});
+      afterFilesSave();
     },
-    onDelete: n && (() => { c.notes = c.notes.filter(x => x.id !== n.id); }),
+    onDelete: n && (() => { (n.files || []).forEach(deleteAttachment); c.notes = c.notes.filter(x => x.id !== n.id); }),
   });
 }
 
 /* ---------- Güncelleme kontrolü ---------- */
-const APP_VER = '16';
+const APP_VER = '17';
 let SWREG = null, updShown = false;
 async function checkUpdate(){
   try {

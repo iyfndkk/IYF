@@ -9,12 +9,13 @@ const pad = n => String(n).padStart(2, "0");
 const strike = s => [...String(s)].map(c => c + "\u0336").join("");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
+const key = x => x.pos != null ? x.pos : (x.time ? (+x.time.slice(0,2)) * 60 + (+x.time.slice(3,5)) : 1e4);
 function todayPlan(data, now){
   const wi = (now.getDay() + 6) % 7, ds = ymd(now);
   const items = [
-    ...(data.weekly[wi] || []).map(w => ({ time:w.time||"", end:w.end||"", title:w.title, note:w.note||"", done:(w.done||[]).includes(ds), once:false })),
-    ...(data.events || []).filter(e => e.date === ds).map(e => ({ time:e.time||"", end:e.end||"", title:e.title, note:e.note||"", done:!!e.done, once:true })),
-  ].sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+    ...(data.weekly[wi] || []).map(w => ({ pos:w.pos, time:w.time||"", end:w.end||"", title:w.title, note:w.note||"", done:(w.done||[]).includes(ds), once:false })),
+    ...(data.events || []).filter(e => e.date === ds).map(e => ({ pos:e.pos, time:e.time||"", end:e.end||"", title:e.title, note:e.note||"", done:!!e.done, once:true })),
+  ].sort((a, b) => key(a) - key(b));
   const nowS = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const next = items.find(x => !x.done && (!x.time || (x.end || x.time) >= nowS));
   const wo = (data.workouts && data.workouts[wi]) || [];
