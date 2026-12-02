@@ -342,23 +342,40 @@ main{overflow-x:clip}
 .dp{flex:none;padding:8px 13px;border-radius:999px;background:var(--bg2);color:var(--muted);font-size:13px;border:1px solid var(--line);white-space:nowrap}
 .dp.today{color:var(--accent)}
 .dp.on{background:#e3ffef;color:#0c2a19;font-weight:700;border-color:transparent}
-.fan{position:relative;height:372px;margin:14px 0 0;touch-action:pan-y;isolation:isolate;z-index:0}
-.cd{position:absolute;top:20px;left:50%;width:256px;height:330px;margin-left:-128px;border-radius:30px;padding:22px 22px 20px;transform-origin:50% 125%;transition:transform .38s cubic-bezier(.2,.9,.25,1),opacity .3s;box-shadow:0 26px 50px rgba(0,0,0,.5);background:linear-gradient(160deg,#1d3a28,#132219);display:flex;flex-direction:column;cursor:pointer;user-select:none;-webkit-user-select:none}
-.cd.mid{background:linear-gradient(160deg,#2d8552,#15452c);cursor:default}
-.cd.isdone:not(.mid){background:linear-gradient(160deg,#18281f,#101a14)}
-.cd .cl{font-size:11px;font-weight:700;letter-spacing:.1em;color:#9fd8b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cd.mid .cl{color:#c9f5da}
-.cd .ct{display:block;font:500 28px/1.12 var(--serif);margin:10px 0 6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-.cd.isdone:not(.mid) .ct{opacity:.5;text-decoration:line-through}
-.cd .ctm{color:#cfe9da;font-size:14px;font-variant-numeric:tabular-nums}
-.cd .full{display:none;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px}
-.cd.mid .full{display:flex}
-.fring{margin-top:auto}
-.fdone{width:100%;padding:13px;border-radius:16px;background:#e3ffef;color:#0c2a19;font-weight:700;font-size:15px}
+/* Bugün · Akış Şeridi + Tablo */
+.strip{display:flex;gap:3px;height:46px;margin-top:14px}
+.strip>div{min-width:6px;border-radius:7px;display:flex;align-items:flex-end;padding:4px 6px;font-size:10px;font-weight:700;color:#d8ffe8;overflow:hidden;white-space:nowrap;background:#1e4a31}
+.strip>.d{background:#1d2b23;color:#5b6a61}
+.strip>.n{background:linear-gradient(180deg,#4fd08b,#1e8a54);color:#06140b}
+.strip>.p{background:#18241d;color:#5b6a61}
+.sl{display:flex;justify-content:space-between;font:600 10px ui-monospace,Menlo,monospace;color:var(--faint);margin:5px 2px 0}
+.ftb{margin-top:12px;border-radius:20px;background:var(--bg2);border:1px solid var(--line);overflow:hidden}
+.fr{display:grid;grid-template-columns:22px 96px 1fr auto;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(220,255,230,.05);cursor:pointer}
+.fr:last-child{border-bottom:0}
+.fr:nth-child(even){background:rgba(255,255,255,.015)}
+.fr .fck{width:20px;height:20px;border-radius:6px;border:1.8px solid var(--accent);position:relative}
+.fr .fck.on{background:var(--accent)}
+.fr .fck.on::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #06140b;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fr .fck::before{content:"";position:absolute;inset:-10px}
+.fr .ft{font:600 12.5px ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+.fr .fn{min-width:0}
+.fr .fn b{display:block;font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .fn small{display:block;color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .dur:empty{display:none}
+.fr .dur{font-size:11px;font-weight:600;color:var(--faint);padding:3px 7px;border-radius:999px;background:#18221c;white-space:nowrap}
+.fr.isdone .ft,.fr.isdone .fn{text-decoration:line-through;opacity:.45}
+.fr.past:not(.isdone) .ft{color:#c98b6b}
+.fr.now{box-shadow:inset 3px 0 0 var(--accent)}
+.fr.now .fn b{font-weight:700}
+.fex{grid-column:1/5;margin-top:4px;display:flex;align-items:center;gap:12px;background:rgba(30,138,84,.18);border:1px solid rgba(134,219,166,.25);border-radius:14px;padding:10px 12px;cursor:default}
+.fex small{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--accent)}
+.fex .big{font:500 26px/1.15 var(--serif)}
+.fex .fdone{margin-left:auto;width:auto;padding:9px 13px;border-radius:11px;font-size:13.5px}
+.fdone{padding:13px;border-radius:16px;background:#e3ffef;color:#0c2a19;font-weight:700;font-size:15px}
 .fdone.on{background:rgba(255,255,255,.14);color:#e3ffef}
-.cd.solo{transform:none!important;position:relative;top:0;left:0;margin:20px auto 0;height:auto;min-height:200px}
-.fan.empty{height:auto}
-.fcap{display:flex;justify-content:space-between;color:var(--faint);font-size:12.5px;margin:4px 6px 0}
+.fempty{margin-top:14px;border-radius:20px;background:var(--bg2);border:1px solid var(--line);padding:22px 18px}
+.fempty b{display:block;font:500 24px var(--serif);margin:6px 0 4px}
+.fempty span{color:var(--muted);font-size:14px}
 .folders{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;margin-top:16px}
 .fd{position:relative;padding-top:16px;text-align:left}
 .fd .tb{position:absolute;top:0;left:0;width:60%;height:26px;border-radius:12px 12px 0 0}
@@ -1186,79 +1203,48 @@ function folderGrid(){
 function homeDayIdx(){ return UI.homeDay != null ? UI.homeDay : todayIdx(); }
 function fanState(){
   const di = homeDayIdx(), ds = localDate(dateOf(di, 0)), items = dayItems(di, 0), isT = di === todayIdx();
-  const now = nowHM();
-  const key = ds + '|' + items.map(p => p.id).join(',');
-  if (UI.fanKey !== key){ UI.fanKey = key; UI.fanFocus = null; }
-  let f = UI.fanFocus;
-  if (f == null || f >= items.length){
-    f = items.findIndex(p => !isPDone(p, ds) && (!isT || !p.time || (p.end || p.time) >= now || p.time >= now));
-    if (f < 0) f = isT ? Math.max(0, items.length - 1) : 0;
+  return {di, ds, items, isT, now: nowHM()};
+}
+const relShort = m => m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ' ' + (m % 60) + ' dk' : ''}` : `${Math.max(1, m)} dk`;
+function flowInfo(st){
+  // her öğe için: durum (d=bitti, n=şimdi, p=geçti, u=sonra) ve süre
+  const n = toMin(st.now);
+  let focus = -1, focusLab = '';
+  const rows = st.items.map((p, i) => {
+    const dn = isPDone(p, st.ds), s = p.time ? toMin(p.time) : null, e = p.time ? (p.end ? toMin(p.end) : s + 30) : null;
+    let k = dn ? 'd' : 'u';
+    if (!dn && st.isT && s != null){ if (n >= s && n < e) k = 'n'; else if (n >= e) k = 'p'; }
+    return {p, dn, s, e, k, dur: p.time && p.end ? e - s : null};
+  });
+  if (st.isT){
+    focus = rows.findIndex(r => r.k === 'n');
+    if (focus >= 0) focusLab = `${relShort(rows[focus].e - n)} kaldı`;
+    else { focus = rows.findIndex(r => !r.dn && r.s != null && r.s > n); if (focus >= 0) focusLab = `${relShort(rows[focus].s - n)} sonra`; }
   }
-  return {di, ds, items, isT, f, now};
+  return {rows, focus, focusLab};
 }
-function ringSvg(p, label, size = 112){
-  const r = size / 2 - 7, c = 2 * Math.PI * r;
-  return `<svg class="fring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,.16)" stroke-width="7" fill="none"/>${p > 0 ? `<circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="#e3ffef" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(c * Math.min(1, p)).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/>` : ''}<text x="50%" y="50%" dy="7" text-anchor="middle" fill="#fff" font-size="21" font-family="ui-serif,'New York',Georgia,serif">${label}</text></svg>`;
-}
-function fanCard(p, st){
-  const dn = isPDone(p, st.ds), now = st.now;
-  let lab = '', ring = '';
-  if (dn){ lab = 'YAPILDI'; ring = ringSvg(1, '✓'); }
-  else if (st.isT && p.time){
-    const s = toMin(p.time), e = p.end ? toMin(p.end) : s + 30, n = toMin(now);
-    if (n >= s && n < e){ lab = 'ŞİMDİ'; ring = ringSvg((n - s) / (e - s), relShort(e - n)); }
-    else if (n < s){ lab = 'SIRADAKİ'; ring = ringSvg(0, relShort(s - n)); }
-    else { lab = 'GEÇTİ'; ring = ringSvg(0, '—'); }
-  } else lab = p.time ? DAYS[st.di].toUpperCase() : 'GÜN İÇİNDE';
-  const time = p.time ? p.time + (p.end ? ' – ' + p.end : '') : '';
-  return `<div class="cd ${dn ? 'isdone' : ''}" data-fi>
-    <small class="cl">${lab}${p.note ? ' · ' + esc(p.note) : ''}</small>
-    <b class="ct">${esc(p.title)}</b>
-    <span class="ctm">${esc(time)}</span>
-    <div class="full">${ring || '<div style="flex:1"></div>'}
-      <button class="fdone ${dn ? 'on' : ''}" data-a="fanDone" data-id="${p.id}" data-ds="${st.ds}">${dn ? '↺ Geri al' : '✓ Yaptım'}</button></div>
-  </div>`;
-}
-const relShort = m => m >= 60 ? `${Math.floor(m / 60)} sa` : `${Math.max(1, m)} dk`;
 function homeFan(){
-  const st = fanState(); UI.fanFocus = st.f;
-  const mon = weekMon(0);
+  const st = fanState(), mon = weekMon(0);
   const pills = DS.map((n, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i);
     return `<button class="dp ${i === st.di ? 'on' : ''} ${i === todayIdx() ? 'today' : ''}" data-a="homeDay" data-i="${i}">${n} ${d.getDate()}</button>`; }).join('');
-  const body = st.items.length
-    ? `<div class="fan" data-fan>${st.items.map(p => fanCard(p, st)).join('')}</div>
-       <div class="fcap"><span>‹ önceki</span><span>${st.f + 1} / ${st.items.length}</span><span>sonraki ›</span></div>`
-    : `<div class="fan empty"><div class="cd mid solo"><small class="cl">${DAYS[st.di].toUpperCase()}</small><b class="ct">${st.isT ? 'Boş bir gün.' : 'Bu gün boş.'}</b><span class="ctm">Programa eklemek için Program sekmesine geç.</span></div></div>`;
-  return `<div class="dpills" id="dpills">${pills}</div>${body}`;
+  if (!st.items.length) return `<div class="dpills" id="dpills">${pills}</div><div class="fempty"><small class="eyebrow">${DAYS[st.di].toUpperCase()}</small><b>${st.isT ? 'Boş bir gün.' : 'Bu gün boş.'}</b><span>Programa eklemek için Program sekmesine geç.</span></div>`;
+  const {rows, focus, focusLab} = flowInfo(st);
+  const timed = rows.filter(r => r.s != null);
+  const strip = timed.length ? `<div class="strip">${timed.map(r => { const w = Math.max(15, (r.e - r.s)); return `<div class="${r.k}" style="flex:${w}" title="${esc(r.p.title)}">${w >= 50 ? esc(r.p.title.split(' ')[0]) : ''}</div>`; }).join('')}</div>
+    <div class="sl"><span>${timed[0].p.time}</span><span>günün akışı</span><span>${String(Math.floor(Math.max(...timed.map(r => r.e)) / 60) % 24).padStart(2, '0')}:${String(Math.max(...timed.map(r => r.e)) % 60).padStart(2, '0')}</span></div>` : '';
+  const tbl = rows.map((r, i) => { const p = r.p;
+    const tm = p.time ? p.time + (p.end ? '–' + p.end : '') : 'gün içinde';
+    const ex = i === focus ? `<div class="fex" data-a="none"><div><small>${rows[i].k === 'n' ? 'ŞİMDİ' : 'SIRADAKİ'}${p.note ? ' · ' + esc(p.note).toLocaleUpperCase('tr') : ''}</small><div class="big">${focusLab}</div></div><button class="fdone" data-a="pDone" data-id="${p.id}" data-ds="${st.ds}">✓ Yaptım</button></div>` : '';
+    return `<div class="fr ${r.dn ? 'isdone' : ''} ${r.k === 'p' ? 'past' : ''} ${i === focus && r.k === 'n' ? 'now' : ''}" data-a="${p.date ? 'eEdit' : 'wEdit'}" data-id="${p.id}" data-day="${st.di}">
+      <span class="fck ${r.dn ? 'on' : ''}" data-a="pDone" data-id="${p.id}" data-ds="${st.ds}" role="checkbox" aria-checked="${r.dn}"></span>
+      <span class="ft">${esc(tm)}</span>
+      <span class="fn"><b>${esc(p.title)}</b>${p.note && i !== focus ? `<small>${esc(p.note)}</small>` : ''}</span>
+      <span class="dur">${r.dur ? r.dur + ' dk' : ''}</span>${ex}</div>`; }).join('');
+  return `<div class="dpills" id="dpills">${pills}</div>${strip}<div class="ftb">${tbl}</div>`;
 }
 function layoutFan(){
-  const fan = document.querySelector('[data-fan]'); if (!fan) return;
-  const cards = [...fan.children], f = UI.fanFocus || 0;
-  cards.forEach((c, i) => {
-    const d = i - f, a = Math.abs(d);
-    c.classList.toggle('mid', d === 0);
-    c.style.zIndex = 10 - a;
-    c.style.opacity = a > 2 ? 0 : a === 2 ? .45 : 1;
-    c.style.pointerEvents = a > 2 ? 'none' : '';
-    c.style.transform = `translateX(${d * 22}px) rotate(${d * 7}deg) scale(${1 - a * 0.05})`;
-  });
-  const cap = document.querySelector('.fcap span:nth-child(2)'); if (cap) cap.textContent = `${f + 1} / ${cards.length}`;
   const dp = document.querySelector('.dp.on'), row = document.getElementById('dpills'); if (dp && row) row.scrollLeft = dp.offsetLeft - row.clientWidth / 2 + dp.offsetWidth / 2;
 }
-(function fanGesture(){
-  let x0 = null, y0 = 0, moved = false;
-  document.addEventListener('pointerdown', e => { const fan = e.target.closest('[data-fan]'); if (!fan || e.target.closest('.fdone')) return; x0 = e.clientX; y0 = e.clientY; moved = false; });
-  document.addEventListener('pointermove', e => { if (x0 == null) return; if (Math.abs(e.clientX - x0) > 10 && Math.abs(e.clientX - x0) > Math.abs(e.clientY - y0)) moved = true; });
-  document.addEventListener('pointerup', e => {
-    if (x0 == null) return;
-    const dx = e.clientX - x0, fan = document.querySelector('[data-fan]'); x0 = null;
-    if (!fan) return;
-    const n = fan.children.length;
-    if (moved && Math.abs(dx) > 40){ UI.fanFocus = Math.max(0, Math.min(n - 1, (UI.fanFocus || 0) + (dx < 0 ? 1 : -1))); layoutFan(); window.__fan = Date.now(); return; }
-    const card = e.target.closest('[data-fi]');
-    if (card && !card.classList.contains('mid') && !e.target.closest('.fdone')){ UI.fanFocus = [...fan.children].indexOf(card); layoutFan(); window.__fan = Date.now(); }
-  });
-})();
 
 function heroCard(){
   const ti = todayIdx(), ds = localDate(), items = dayItems(ti, 0), now = nowHM();
@@ -2098,9 +2084,6 @@ const A = {
   goalDone: d => { const g = DB.goals.find(x => x.id === d.id); if (g){ g.done = !g.done; persist(); render(); } },
   goalDelAsk: d => { const g = DB.goals.find(x => x.id === d.id); if (!g) return; confirmSheet(`"${g.title}" hedefi silinecek. Onaylıyor musun?`, () => delGoals([g.id]), 'Evet, sil'); },
   homeDay: d => { UI.homeDay = +d.i; UI.fanFocus = null; render(); },
-  fanDone: d => { togglePDone(d.id, d.ds); const st = fanState(); const i = st.items.findIndex(p => p.id === d.id);
-    if (isPDone(st.items[i], st.ds)){ const nx = st.items.findIndex((p, k) => k > i && !isPDone(p, st.ds)); if (nx >= 0) UI.fanFocus = nx; }
-    persist(); render(); },
   pwFolder: d => { UI.pwFolder = d.c || null; UI.selMode = false; $('#pwList') ? ($('#pwList').innerHTML = pwList()) : render(); if (!isDesk()) scrollTo(0,0); },
   goDay: d => { UI.tab = 'program'; UI.progMode = 'weekly'; UI.day = +d.w; UI.weekOff = +d.off; render(); scrollTo(0,0); },
   attAdd: () => $('#attInput').click(),
@@ -2339,7 +2322,6 @@ const A = {
 
 document.addEventListener('click', e => {
   if (Date.now() - (window.__drag || 0) < 350 && e.target.closest('[data-sid]')) { e.preventDefault(); return; }
-  if (Date.now() - (window.__fan || 0) < 350 && e.target.closest('[data-fan]') && !e.target.closest('.fdone')) { e.preventDefault(); return; }
   if (e.target.closest('.sw') && !e.target.closest('.sw-del')){
     if (Date.now() - (window.__swb || 0) < 350) { e.preventDefault(); return; }
     const o = e.target.closest('.sw.open'); if (o){ o.classList.remove('open'); e.preventDefault(); return; }
@@ -2512,7 +2494,7 @@ function noteForm(n){
 }
 
 /* ---------- Güncelleme kontrolü ---------- */
-const APP_VER = '18';
+const APP_VER = '19';
 let SWREG = null, updShown = false;
 async function checkUpdate(){
   try {
