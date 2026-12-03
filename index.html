@@ -342,6 +342,24 @@ main{overflow-x:clip}
 .dp{flex:none;padding:8px 13px;border-radius:999px;background:var(--bg2);color:var(--muted);font-size:13px;border:1px solid var(--line);white-space:nowrap}
 .dp.today{color:var(--accent)}
 .dp.on{background:#e3ffef;color:#0c2a19;font-weight:700;border-color:transparent}
+
+/* Program · değişiklik günlüğü */
+#plogBtn{position:fixed;right:16px;bottom:calc(var(--sb) + 92px);z-index:6;display:flex;align-items:center;gap:7px;padding:8px 12px 8px 8px;border-radius:999px;background:rgba(17,25,21,.94);border:1px solid var(--line2);color:var(--muted);font-size:12.5px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#plogBtn[hidden]{display:none}
+#plogBtn b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#1e8a54;color:#e3ffef;font:700 13px var(--serif)}
+#plogBtn em{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#06140b;display:grid;place-items:center;font-size:11.5px;font-weight:700}
+@media (min-width:960px){#plogBtn{right:28px;bottom:28px}}
+.plg{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:18px 4px 8px}
+.plr{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line)}
+.plr:last-child{border-bottom:0}
+.plr .t b{display:block;font-weight:500;font-size:15px}
+.plr .t small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.plr .tag{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:3px 7px;border-radius:999px;white-space:nowrap}
+.plr .tag.add{background:rgba(134,219,166,.16);color:var(--accent)}
+.plr .tag.edit{background:rgba(230,200,120,.14);color:#e6c878}
+.plr .tag.del{background:rgba(230,120,110,.14);color:#e88c80}
+.plr.cp .t{opacity:.45}.plr.cp .t b{text-decoration:line-through}
+.plr .check{cursor:pointer}
 /* Bugün · Akış Şeridi + Tablo */
 .strip{display:flex;gap:3px;height:46px;margin-top:14px}
 .strip>div{min-width:6px;border-radius:7px;display:flex;align-items:flex-end;padding:4px 6px;font-size:10px;font-weight:700;color:#d8ffe8;overflow:hidden;white-space:nowrap;background:#1e4a31}
@@ -431,6 +449,7 @@ nav button.on{background:none!important;color:var(--accent)!important}
 </div>
 
 <div id="sheet" hidden><div class="sheet-card" id="sheetCard"></div></div>
+<button id="plogBtn" data-a="plogOpen" hidden aria-label="Son değişiklikler"></button>
 <div id="toast"></div>
 <div id="viewer" hidden></div>
 <input type="file" id="attInput" accept="image/*,application/pdf" multiple hidden>
@@ -505,7 +524,7 @@ async function openBlob(blobStr, pw){
 }
 
 function emptyDB(){
-  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], events:[], books:[], goals:[], deleted:{}, settings:{}, created:Date.now()};
+  return {passwords:[], cards:[], weekly:[[],[],[],[],[],[],[]], workouts:[[],[],[],[],[],[],[]], courses:[], events:[], books:[], goals:[], plog:[], deleted:{}, settings:{}, created:Date.now()};
 }
 function migrate(db){
   const e = emptyDB();
@@ -533,10 +552,43 @@ function eachRec(db, fn){
   db.courses.forEach(c => { fn(c, 'k'); c.notes.forEach(n => fn(n, 'n')); });
   db.events.forEach(r => fn(r, 'e'));
   db.books.forEach(r => fn(r, 'b')); db.goals.forEach(r => fn(r, 'g'));
+  (db.plog || []).forEach(r => fn(r, 'l'));
 }
 const recSig = (r, t) => JSON.stringify(r, (k, v) => (k === 'updated' || (t === 'k' && k === 'notes')) ? undefined : v);
-function snapshotSigs(db){ LAST = new Map(); eachRec(db, (r, t) => { if (r.id) LAST.set(r.id, recSig(r, t)); }); }
+function snapshotSigs(db){ LAST = new Map(); eachRec(db, (r, t) => { if (r.id) LAST.set(r.id, recSig(r, t)); }); PLAST = progRecs(db); }
+/* ---------- Program değişiklik günlüğü (deftere geçirmek için) ----------
+   Sadece bu cihazda yapılan ekleme/düzenleme/silmeler yazılır; günlük senkronla diğer cihaza gider. */
+let PLAST = new Map();
+const pSig = r => JSON.stringify(r, (k, v) => ['updated','created','done','doneDates','doneOn','pos','id'].includes(k) ? undefined : v);
+const hmTxt = r => r.time ? ' · ' + r.time + (r.end ? '–' + r.end : '') : '';
+function progRecs(db){
+  const m = new Map();
+  db.weekly.forEach((d, i) => d.forEach(r => r.id && m.set(r.id, {sig:pSig(r), k:'w', title:r.title, when:`Her ${DAYS[i]}${hmTxt(r)}`})));
+  db.events.forEach(r => { if (!r.id) return; const d = new Date(r.date + 'T12:00');
+    m.set(r.id, {sig:pSig(r), k:'e', title:r.title, when:`${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[(d.getDay() + 6) % 7]}${hmTxt(r)}`}); });
+  db.workouts.forEach((d, i) => d.forEach(r => r.id && m.set(r.id, {sig:pSig(r), k:'s', title:r.name, when:`Spor · ${DAYS[i]}`})));
+  return m;
+}
+function logProgram(db){
+  if (!db.plog) db.plog = [];
+  const cur = progRecs(db), now = Date.now(), out = [];
+  for (const [id, c] of cur){ const o = PLAST.get(id);
+    if (!o) out.push({act:'add', ref:id, ...c}); else if (o.sig !== c.sig) out.push({act:'edit', ref:id, ...c}); }
+  for (const [id, o] of PLAST) if (!cur.has(id)) out.push({act:'del', ref:id, ...o});
+  PLAST = cur;
+  for (const e of out){
+    // aynı kayıtta 15 dk içinde, henüz deftere geçirilmemiş girdi varsa onu güncelle
+    const prev = [...db.plog].reverse().find(x => x.ref === e.ref && !x.copied && now - x.ts < 15 * 60000);
+    if (prev){
+      if (prev.act === 'add' && e.act === 'del'){ db.plog = db.plog.filter(x => x !== prev); continue; }
+      Object.assign(prev, {act: prev.act === 'add' ? 'add' : e.act, k:e.k, title:e.title, when:e.when, ts:now}); continue;
+    }
+    db.plog.push({id:uid(), ts:now, act:e.act, ref:e.ref, k:e.k, title:e.title || '', when:e.when, copied:false});
+  }
+  const cut = now - 90 * 86400000; db.plog = db.plog.filter(x => x.ts > cut).slice(-300);
+}
 function stamp(db){
+  logProgram(db);
   const now = Date.now(), seen = new Set();
   eachRec(db, (r, t) => {
     if (!r.id) r.id = uid();
@@ -593,6 +645,7 @@ function syncMerge(L, R){
   out.events = mergeList(L.events, R.events, del);
   out.books = mergeList(L.books, R.books, del);
   out.goals = mergeList(L.goals, R.goals, del);
+  out.plog = mergeList(L.plog || [], R.plog || [], del).sort((a, b) => a.ts - b.ts);
   const cs = mergeList(L.courses, R.courses, del);
   out.courses = cs.map(c => {
     const l = L.courses.find(x => x.id === c.id), r = R.courses.find(x => x.id === c.id);
@@ -600,7 +653,7 @@ function syncMerge(L, R){
   });
   return out;
 }
-const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, b:db.books, g:db.goals, d:db.deleted});
+const canonical = db => JSON.stringify({p:db.passwords, c:db.cards, w:db.weekly, s:db.workouts, k:db.courses, e:db.events, b:db.books, g:db.goals, l:db.plog, d:db.deleted});
 
 /* ---------- iPhone widget verisi (Scriptable) ---------- */
 // Sadece program + antrenman; şifre, kart, not yok. Gist'te ayrı, şifresiz dosya.
@@ -778,10 +831,10 @@ function headerFor(){
     case 'program': return {eyebrow: UI.progMode === 'weekly' ? 'Haftalık' : 'Spor', title:'Program', add:!isDesk()};
     case 'notes': {
       const c = UI.course && DB.courses.find(x => x.id === UI.course);
-      const sec = UI.noteSec || 'ders';
+      const sec = NSEC();
       if (sec === 'kitap') return {eyebrow:`${DB.books.length} kitap`, title:'Notlar', add:true};
       if (sec === 'hedef') return {eyebrow:`${DB.goals.filter(g => !g.done).length} açık hedef`, title:'Notlar', add:true};
-      return c && !isDesk() ? {eyebrow:'', back:true, title:c.name, add:true} : {eyebrow:`${DB.courses.length} ders`, title:'Notlar', add:true};
+      return c && !isDesk() ? {eyebrow:'', back:true, title:c.name, add:true} : {eyebrow:`${sortedCourses().length} ${CN()}`, title:'Notlar', add:true};
     }
     default: return {eyebrow:'', title:'Ayarlar', add:false};
   }
@@ -796,6 +849,9 @@ function render(){
   $('#view').innerHTML = (isDesk() ? DESK_VIEWS : VIEWS)[UI.tab]();
   if (UI.tab === 'vault' && $('#q')) bindSearch();
   if (UI.tab === 'home') layoutFan();
+  const pend = (DB.plog || []).filter(x => !x.copied).length;
+  $('#plogBtn').hidden = UI.tab !== 'program';
+  $('#plogBtn').innerHTML = `<b>i</b><span>Değişiklikler</span>${pend ? `<em>${pend}</em>` : ''}`;
   updateSyncLine();
 }
 function menuSheet(title, opts){
@@ -1032,7 +1088,7 @@ const DESK_VIEWS = {
       <div class="weekgrid">${cols}</div>`;
   },
   notes(){
-    const sec = UI.noteSec || 'ders';
+    const sec = NSEC();
     if (sec === 'kitap') return `<div style="max-width:760px">${noteSeg()}${booksView()}</div>`;
     if (sec === 'hedef') return `<div style="max-width:1100px">${noteSeg()}${goalsView(true)}</div>`;
     const courses = sortedCourses();
@@ -1044,10 +1100,10 @@ const DESK_VIEWS = {
     return `${noteSeg()}<div class="split" style="margin-top:12px"><div class="pl">
         ${inSel('course') ? selBar(courses.map(k => k.id)) : ''}
         <div class="list" ${inSel('course') ? 'style="margin-top:12px"' : ''}>${courses.length ? courses.map(k => courseRow(k, c && k.id === c.id)).join('')
-          : '<div class="empty"><i>Henüz ders yok.</i>Sağ üstteki + ile bir ders ekle.</div>'}</div>
+          : `<div class="empty"><i>Henüz ${CN()} yok.</i>Sağ üstteki + ile bir ${CN()} ekle.</div>`}</div>
       </div><div class="pr">${c ? `${inSel('note') ? selBar(notes.map(n => n.id)) + '<div style="height:14px"></div>' : ''}<div class="ph"><h2>${esc(c.name)}</h2>${notes.length > 1 ? `<button class="btn sm" data-a="aiSortNotes">${svg('sparkle')}Sırala</button>` : ''}<button class="btn sm" data-a="courseEdit" data-id="${c.id}">Düzenle</button><button class="btn sm" data-a="noteAdd">+ Not</button></div>
           ${notes.length ? `<div class="notegrid">${notes.map(card).join('')}</div>` : placeholder('Henüz not yok.', '+ Not ile ilk notunu ekle.')}`
-        : placeholder('Bir ders seç.')}</div></div>`;
+        : placeholder(`Bir ${CN()} seç.`)}</div></div>`;
   },
   settings(){ return `<div class="settingswrap">${VIEWS.settings()}</div>`; },
 };
@@ -1084,7 +1140,7 @@ const VIEWS = {
   },
 
   notes(){
-    const sec = UI.noteSec || 'ders';
+    const sec = NSEC();
     if (sec === 'kitap') return noteSeg() + booksView();
     if (sec === 'hedef') return noteSeg() + goalsView(false);
     if (UI.course){
@@ -1099,7 +1155,7 @@ const VIEWS = {
     const cs = sortedCourses();
     return `${noteSeg()}
       ${inSel('course') ? selBar(cs.map(c => c.id)) : ''}
-      <div class="list" ${inSel('course') ? 'style="margin-top:12px"' : ''}>${cs.length ? cs.map(c => courseRow(c)).join('') : '<div class="empty"><i>Henüz ders yok.</i>Sağ üstteki + ile bir ders ekle.</div>'}</div>`;
+      <div class="list" ${inSel('course') ? 'style="margin-top:12px"' : ''}>${cs.length ? cs.map(c => courseRow(c)).join('') : `<div class="empty"><i>Henüz ${CN()} yok.</i>Sağ üstteki + ile bir ${CN()} ekle.</div>`}</div>`;
   },
 
   settings(){
@@ -1509,7 +1565,7 @@ function goalsView(desk){
   const bar = inSel('goal') ? selBar(DB.goals.map(g => g.id)) : '';
   return bar + (desk ? `<div class="cols2" style="grid-template-columns:1fr 1fr">${sec('short','Kısa vadeli')}${sec('long','Uzun vadeli')}</div>` : sec('short','Kısa vadeli') + sec('long','Uzun vadeli'));
 }
-const noteSeg = () => `<div class="seg"><button data-a="noteSec" data-m="ders" class="${(UI.noteSec||'ders')==='ders'?'on':''}">Dersler</button><button data-a="noteSec" data-m="kitap" class="${UI.noteSec==='kitap'?'on':''}">Kitaplar</button><button data-a="noteSec" data-m="hedef" class="${UI.noteSec==='hedef'?'on':''}">Hedefler</button></div>`;
+const noteSeg = () => `<div class="seg"><button data-a="noteSec" data-m="not" class="${NSEC()==='not'?'on':''}">Notlar</button><button data-a="noteSec" data-m="ders" class="${NSEC()==='ders'?'on':''}">Dersler</button><button data-a="noteSec" data-m="kitap" class="${UI.noteSec==='kitap'?'on':''}">Kitaplar</button><button data-a="noteSec" data-m="hedef" class="${UI.noteSec==='hedef'?'on':''}">Hedefler</button></div>`;
 
 /* =========================================================
    Yapay zekâ: notları içeriğe göre sırala
@@ -1661,7 +1717,10 @@ function courseRow(c, selected){
   if (inSel('course')) return `<button class="item indent" data-a="selPick" data-id="${c.id}"><span class="check sm ${UI.selSet.has(c.id)?'on':''}"></span>${inner}</button>`;
   return `<div class="sw"><button class="sw-del" data-a="courseDelAsk" data-id="${c.id}">${svg('trash')}Sil</button><button class="item indent ${selected?'sel':''}" data-a="courseOpen" data-id="${c.id}">${inner}<span class="chev">›</span></button></div>`;
 }
-const sortedCourses = () => [...DB.courses].sort((a,b) => a.name.localeCompare(b.name,'tr'));
+const NSEC = () => UI.noteSec || 'not';
+const kindOf = c => c.kind === 'not' ? 'not' : 'ders';
+const CN = () => NSEC() === 'not' ? 'kategori' : 'ders';
+const sortedCourses = () => DB.courses.filter(c => kindOf(c) === NSEC()).sort((a,b) => a.name.localeCompare(b.name,'tr'));
 const sortedNotes = c => c.notes.some(n => n.pos != null) ? [...c.notes].sort((a,b) => (a.pos ?? 1e9) - (b.pos ?? 1e9)) : [...c.notes].sort((a,b) => (b.updated||0) - (a.updated||0));
 function delNotes(ids){ const c = DB.courses.find(x => x.id === UI.course); if (!c) return; const s = new Set(ids); c.notes.filter(n => s.has(n.id)).forEach(n => (n.files || []).forEach(deleteAttachment)); c.notes = c.notes.filter(n => !s.has(n.id)); }
 function delCourses(ids){ const s = new Set(ids); DB.courses.filter(c => s.has(c.id)).forEach(c => c.notes.forEach(n => (n.files || []).forEach(deleteAttachment))); DB.courses = DB.courses.filter(c => !s.has(c.id)); if (s.has(UI.course)) UI.course = null; }
@@ -2048,12 +2107,17 @@ const A = {
       if (UI.noteSec === 'kitap') return menuSheet('Kitaplar', [['bookAdd','book','Kitap ekle'], ['bookBulk','trash','Toplu sil']]);
       if (UI.noteSec === 'hedef') return menuSheet('Hedefler', [['goalAddS','plus','Kısa vadeli hedef'], ['goalAddL','plus','Uzun vadeli hedef'], ['goalBulk','trash','Toplu sil']]);
       const cn = (DB.courses.find(c => c.id === UI.course) || {}).name;
-      if (isDesk()) return menuSheet('Notlar', [['courseAdd','book','Ders ekle'], ...(UI.course ? [['noteAdd','plus','Yeni not', cn], ['noteBulk','trash','Notları toplu sil', cn]] : []), ['courseBulk','trash','Dersleri toplu sil','İçindeki notlarla birlikte']]);
+      const isN = NSEC() === 'not';
+      if (isDesk()) return menuSheet('Notlar', [['courseAdd','book', isN ? 'Kategori ekle' : 'Ders ekle'], ...(UI.course ? [['noteAdd','plus','Yeni not', cn], ['noteBulk','trash','Notları toplu sil', cn]] : []), ['courseBulk','trash', isN ? 'Kategorileri toplu sil' : 'Dersleri toplu sil','İçindeki notlarla birlikte']]);
       return UI.course ? menuSheet(cn, [['noteAdd','plus','Yeni not'], ['aiSortNotes','sparkle','Yapay zekâ ile sırala','İçeriğe göre'], ['noteBulk','trash','Toplu sil','Silinecek notları seç']])
-                       : menuSheet('Notlar', [['courseAdd','book','Ders ekle'], ['courseBulk','trash','Toplu sil','Silinecek dersleri seç']]);
+                       : menuSheet('Notlar', [['courseAdd','book', isN ? 'Kategori ekle' : 'Ders ekle'], ['courseBulk','trash','Toplu sil', isN ? 'Silinecek kategorileri seç' : 'Silinecek dersleri seç']]);
     }
   },
   closeSheet: () => closeSheet(),
+  plogOpen: () => plogSheet(),
+  plogCopy: d => { const x = (DB.plog || []).find(y => y.id === d.id); if (x){ x.copied = !x.copied; persist(); render(); plogSheet(); } },
+  plogAll: () => { (DB.plog || []).forEach(x => x.copied = true); persist(); render(); plogSheet(); toast('Hepsi deftere geçirildi'); },
+  plogClear: () => { DB.plog = (DB.plog || []).filter(x => !x.copied); persist(); render(); plogSheet(); },
   sheetDelete: () => { const f = sheetExtra.onDelete; closeSheet(); confirmSheet('Bu kayıt kalıcı olarak silinecek.', f); },
   confirmYes: () => { const f = sheetExtra.onYes; closeSheet(); f && f(); persist(); render(); },
   goProg: d => { UI.tab = 'program'; UI.progMode = d.m; UI.day = todayIdx(); render(); },
@@ -2073,7 +2137,7 @@ const A = {
   pwBulk: () => { UI.vaultMode = 'pw'; startSel('pw'); },
   noteBulk: () => startSel('note'),
   courseBulk: () => startSel('course'),
-  noteSec: d => { UI.noteSec = d.m; UI.selMode = false; if (d.m !== 'ders') UI.course = isDesk() ? UI.course : null; render(); },
+  noteSec: d => { UI.noteSec = d.m; UI.selMode = false; UI.course = null; render(); },
   bookAdd: () => bookForm(),
   bookEdit: d => bookForm(DB.books.find(b => b.id === d.id)),
   bookDelAsk: d => { const b = DB.books.find(x => x.id === d.id); if (!b) return; confirmSheet(`"${b.title}" listeden silinecek. Onaylıyor musun?`, () => delBooks([b.id]), 'Evet, sil'); },
@@ -2105,7 +2169,7 @@ const A = {
   selCancel: () => { UI.selMode = false; UI.selSet = new Set(); render(); },
   selDel: () => {
     const n = UI.selSet.size, ids = [...UI.selSet], k = UI.selKind; if (!n) return;
-    const noun = {pw:'şifre', note:'not', course:'ders', book:'kitap', goal:'hedef'}[k];
+    const noun = {pw:'şifre', note:'not', course:CN(), book:'kitap', goal:'hedef'}[k];
     const extra = k === 'course' ? ` İçlerindeki ${DB.courses.filter(c => UI.selSet.has(c.id)).reduce((a, c) => a + c.notes.length, 0)} not da silinir.` : '';
     confirmSheet(`${n} ${noun} kalıcı olarak silinecek.${extra} Onaylıyor musun?`, () => {
       ({pw:delPasswords, note:delNotes, course:delCourses, book:delBooks, goal:delGoals})[k](ids);
@@ -2113,7 +2177,7 @@ const A = {
     }, `Evet, ${n} ${noun} sil`);
   },
   noteDelAsk: d => { const c = DB.courses.find(x => x.id === UI.course), n = c && c.notes.find(x => x.id === d.id); if (!n) return; confirmSheet(`"${n.title || 'Başlıksız'}" notu silinecek. Onaylıyor musun?`, () => delNotes([n.id]), 'Evet, sil'); },
-  courseDelAsk: d => { const c = DB.courses.find(x => x.id === d.id); if (!c) return; confirmSheet(`"${c.name}" dersi${c.notes.length ? ' ve içindeki ' + c.notes.length + ' not' : ''} silinecek. Onaylıyor musun?`, () => delCourses([c.id]), 'Evet, sil'); },
+  courseDelAsk: d => { const c = DB.courses.find(x => x.id === d.id); if (!c) return; confirmSheet(`"${c.name}" ${kindOf(c) === 'not' ? 'kategorisi' : 'dersi'}${c.notes.length ? ' ve içindeki ' + c.notes.length + ' not' : ''} silinecek. Onaylıyor musun?`, () => delCourses([c.id]), 'Evet, sil'); },
   pwReveal: (d, el) => { const s = el.closest('.kv').querySelector('[data-secret]'); const p = findPw(d.id); s.textContent = s.textContent.startsWith('•') ? p.pass : '••••••••••'; },
   pwCopy: d => { const p = findPw(d.id); copy(p[d.k], d.k === 'pass' ? 'Şifre kopyalandı' : 'Kopyalandı'); },
   pwEdit: d => { closeSheet(); pwForm(findPw(d.id)); },
@@ -2185,7 +2249,7 @@ const A = {
   wAddDay: d => { UI.day = +d.day; weeklyForm(); },
   dayMenu: d => { UI.day = +d.day; menuSheet(`${DAYS[UI.day]} ${dateOf(UI.day).getDate()} ${MONTHS[dateOf(UI.day).getMonth()]}`, [['eAdd','plus','Bu tarihe ekle','Tek seferlik'], ['wAdd','copy','Her hafta tekrar eden','Haftalık programa']]); },
   eAdd: () => eventForm(),
-  homeNote: d => { UI.tab = 'notes'; UI.course = d.c; render(); A.noteEdit({id:d.id}); },
+  homeNote: d => { UI.tab = 'notes'; UI.course = d.c; { const k = DB.courses.find(x => x.id === d.c); if (k) UI.noteSec = kindOf(k); } render(); A.noteEdit({id:d.id}); },
   pDone: d => { togglePDone(d.id, d.ds); persist(); render(); },
   pwGroup: d => { UI.pwGroup = d.m; $('#pwList').innerHTML = pwList(); },
   aiTidy: () => {
@@ -2466,12 +2530,13 @@ function workoutForm(w){
   });
 }
 function courseForm(c){
+  const isN = c ? kindOf(c) === 'not' : NSEC() === 'not';
   formSheet({
-    title: c ? 'Dersi düzenle' : 'Yeni ders',
-    fields: [{name:'name', label:'Ders adı', value:c?.name, placeholder:'Örn. Makro İktisat I'}],
+    title: c ? (isN ? 'Kategoriyi düzenle' : 'Dersi düzenle') : (isN ? 'Yeni kategori' : 'Yeni ders'),
+    fields: [{name:'name', label: isN ? 'Kategori adı' : 'Ders adı', value:c?.name, placeholder: isN ? 'Örn. Fikirler, Alışveriş, Proje' : 'Örn. Makro İktisat I'}],
     onSave: v => {
-      if (!v.name) { toast('Ders adı gerekli'); return false; }
-      if (c) c.name = v.name; else DB.courses.push({id:uid(), name:v.name, notes:[]});
+      if (!v.name) { toast(isN ? 'Kategori adı gerekli' : 'Ders adı gerekli'); return false; }
+      if (c) c.name = v.name; else DB.courses.push({id:uid(), name:v.name, notes:[], ...(isN ? {kind:'not'} : {})});
     },
     onDelete: c && (() => { DB.courses = DB.courses.filter(x => x.id !== c.id); UI.course = null; }),
   });
@@ -2493,8 +2558,30 @@ function noteForm(n){
   });
 }
 
+
+function plogSheet(){
+  const L = [...(DB.plog || [])].sort((a, b) => b.ts - a.ts);
+  const pend = L.filter(x => !x.copied).length;
+  const tag = {add:'EKLENDİ', edit:'DEĞİŞTİ', del:'SİLİNDİ'};
+  const dayKey = ts => localDate(new Date(ts));
+  const dayLbl = ts => { const d = new Date(ts), k = dayKey(ts), t = localDate(), y = localDate(new Date(Date.now() - 86400000));
+    return k === t ? 'Bugün' : k === y ? 'Dün' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[(d.getDay() + 6) % 7]}`; };
+  let html = '', last = '';
+  L.forEach(x => { const k = dayKey(x.ts);
+    if (k !== last){ html += (last ? '</div>' : '') + `<div class="plg">${dayLbl(x.ts)}</div><div class="list">`; last = k; }
+    const hm = new Date(x.ts).toTimeString().slice(0, 5);
+    html += `<div class="plr ${x.copied ? 'cp' : ''}"><span class="check ${x.copied ? 'on' : ''}" data-a="plogCopy" data-id="${x.id}" title="Deftere geçirdim"></span>
+      <div class="t"><b>${esc(x.title || 'Başlıksız')}</b><small>${esc(x.when || '')} · ${hm}</small></div><span class="tag ${x.act}">${tag[x.act]}</span></div>`; });
+  if (last) html += '</div>';
+  openSheet(`<h2>Son değişiklikler</h2><p class="hint">Programa eklediğin, değiştirdiğin ve sildiğin işler tarihiyle burada. Deftere geçirdiklerini işaretle.</p>
+    ${L.length ? html : '<div class="list" style="margin-top:14px"><div class="empty"><i>Henüz değişiklik yok.</i>Programa bir şey ekleyince burada görünür.</div></div>'}
+    ${pend ? `<button class="btn" data-a="plogAll">Hepsini deftere geçirdim (${pend})</button>` : ''}
+    ${L.some(x => x.copied) ? '<button class="btn ghost" data-a="plogClear">Geçirilenleri temizle</button>' : ''}
+    <button class="btn ghost" data-a="closeSheet">Kapat</button>`);
+}
+
 /* ---------- Güncelleme kontrolü ---------- */
-const APP_VER = '19';
+const APP_VER = '20';
 let SWREG = null, updShown = false;
 async function checkUpdate(){
   try {
