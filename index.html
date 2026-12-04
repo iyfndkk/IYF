@@ -345,6 +345,13 @@ main{overflow-x:clip}
 .dp.on{background:#e3ffef;color:#0c2a19;font-weight:700;border-color:transparent}
 
 
+
+/* Günün ayeti */
+.ayet{margin:8px 0 4px;padding:14px 16px 12px 18px;border-radius:18px;background:linear-gradient(150deg,rgba(30,138,84,.16),rgba(30,138,84,.04));border:1px solid rgba(134,219,166,.14);position:relative}
+.ayet::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--accent);opacity:.7}
+.ayet blockquote{margin:0;font:italic 400 16.5px/1.45 var(--serif);color:#e3f3e8}
+.ayet figcaption{margin-top:7px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);opacity:.85}
+@media (min-width:960px){.ayet{margin:0 0 4px}}
 /* Surreal satış */
 .stiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .st{border-radius:20px;padding:14px 16px;border:1px solid var(--line)}
@@ -1077,8 +1084,7 @@ const DESK_VIEWS = {
     return `<div class="cols2"><div>
         ${homeFan()}
       </div><div>
-        <div class="sh">Yaklaşan</div>${upcomingDays()}
-        <div class="sh">Son notlar <button data-a="tab" data-k="notes">Tümü</button></div>${recentNotes()}
+        ${ayetCard()}<div class="sh">Yaklaşan</div>${upcomingDays()}
       </div></div>`;
   },
   vault(){
@@ -1133,9 +1139,8 @@ const DESK_VIEWS = {
 
 const VIEWS = {
   home(){
-    return `${homeFan()}
-      <div class="sh">Yaklaşan</div>${upcomingDays()}
-      <div class="sh">Son notlar <button data-a="tab" data-k="notes">Tümü</button></div>${recentNotes()}`;
+    return `${ayetCard()}${homeFan()}
+      <div class="sh">Yaklaşan</div>${upcomingDays()}`;
   },
 
   vault(){
@@ -1350,6 +1355,69 @@ function upcomingList(){
   return `<div class="list">${ev.map(e => { const d = new Date(e.date + 'T12:00'); const wi = (d.getDay() + 6) % 7;
     return `<button class="item" data-a="eEdit" data-id="${e.id}"><div class="datechip"><small>${DS[wi]}</small><b>${d.getDate()}</b></div><div class="t"><b>${esc(e.title)}</b><small>${esc(e.time ? e.time + (e.end ? '–' + e.end : '') : 'Gün içinde')}${e.note ? ' · ' + esc(e.note) : ''}</small></div></button>`; }).join('')}</div>`;
 }
+
+/* ---------- Günün ayeti: ana ekrana her girişte değişir ---------- */
+const AYETLER = [
+  ['Allah hiçbir kimseye gücünün yetmediği bir şeyi yüklemez.', 'Bakara, 286'],
+  ['Şüphesiz güçlükle beraber bir kolaylık vardır. Evet, güçlükle beraber bir kolaylık vardır.', 'İnşirah, 5-6'],
+  ['Bilesiniz ki kalpler ancak Allah\'ı anmakla huzur bulur.', 'Ra\'d, 28'],
+  ['Öyleyse siz beni anın ki ben de sizi anayım. Bana şükredin, sakın nankörlük etmeyin.', 'Bakara, 152'],
+  ['Ey iman edenler! Sabır ve namaz ile Allah\'tan yardım dileyin. Şüphesiz Allah sabredenlerle beraberdir.', 'Bakara, 153'],
+  ['Kullarım sana beni sorduklarında bilsinler ki ben onlara çok yakınım. Dua edenin duasına karşılık veririm.', 'Bakara, 186'],
+  ['Kim Allah\'a tevekkül ederse, O ona yeter.', 'Talâk, 3'],
+  ['İnsan için ancak çalıştığının karşılığı vardır.', 'Necm, 39'],
+  ['De ki: Ey kendi aleyhlerine haddi aşan kullarım! Allah\'ın rahmetinden ümidinizi kesmeyin. Şüphesiz Allah bütün günahları bağışlar.', 'Zümer, 53'],
+  ['Gevşemeyin, üzülmeyin. Eğer gerçekten inanıyorsanız üstün gelecek olan sizsiniz.', 'Âl-i İmrân, 139'],
+  ['Bir işe azmettiğin zaman artık Allah\'a tevekkül et. Şüphesiz Allah kendisine tevekkül edenleri sever.', 'Âl-i İmrân, 159'],
+  ['Üzülme, çünkü Allah bizimle beraberdir.', 'Tevbe, 40'],
+  ['Ve de ki: Rabbim, ilmimi artır.', 'Tâhâ, 114'],
+  ['Rabbim! Göğsümü genişlet. İşimi bana kolaylaştır.', 'Tâhâ, 25-26'],
+  ['Rabbin, yalnız kendisine ibadet etmenizi ve anne babaya iyi davranmanızı kesin olarak emretti.', 'İsrâ, 23'],
+  ['Hakkında bilgin olmayan şeyin ardına düşme.', 'İsrâ, 36'],
+  ['Birbirinizin kusurlarını araştırmayın ve birbirinizin gıybetini yapmayın.', 'Hucurât, 12'],
+  ['Allah katında en değerli olanınız, O\'na karşı gelmekten en çok sakınanınızdır.', 'Hucurât, 13'],
+  ['Asra yemin olsun ki insan gerçekten ziyandadır. Ancak iman edip salih amel işleyenler, birbirlerine hakkı ve sabrı tavsiye edenler başka.', 'Asr, 1-3'],
+  ['İyilikle kötülük bir olmaz. Sen kötülüğü en güzel şekilde sav. Bir de bakarsın ki aranızda düşmanlık bulunan kimse sıcak bir dost oluvermiş.', 'Fussilet, 34'],
+  ['Bizim uğrumuzda çaba gösterenleri elbette yollarımıza ileteceğiz.', 'Ankebût, 69'],
+  ['Rabbin seni bırakmadı ve sana darılmadı. Elbette senin için sonrası öncekinden daha hayırlıdır.', 'Duhâ, 3-4'],
+  ['Ve elbette Rabbin sana verecek, sen de razı olacaksın.', 'Duhâ, 5'],
+  ['Allah\'ın rahmetinden ümit kesmeyin.', 'Yûsuf, 87'],
+  ['Hoşunuza gitmeyen bir şey sizin için hayırlı olabilir; hoşunuza giden bir şey de sizin için şer olabilir. Allah bilir, siz bilmezsiniz.', 'Bakara, 216'],
+  ['İnsanları küçümseyip yüz çevirme ve yeryüzünde böbürlenerek yürüme. Allah kendini beğenip övünen kimseyi sevmez.', 'Lokmân, 18'],
+  ['Yürüyüşünde tabii ol, sesini alçalt.', 'Lokmân, 19'],
+  ['Rahmân\'ın kulları yeryüzünde vakar ve tevazu ile yürürler; cahiller onlara laf attığında "selam" derler.', 'Furkân, 63'],
+  ['Eğer şükrederseniz elbette size nimetimi artırırım.', 'İbrâhîm, 7'],
+  ['Bir toplum kendi durumunu değiştirmedikçe Allah onların durumunu değiştirmez.', 'Ra\'d, 11'],
+  ['O, hanginizin daha güzel amel yapacağını sınamak için ölümü ve hayatı yaratandır.', 'Mülk, 2'],
+  ['Biz insana şah damarından daha yakınız.', 'Kâf, 16'],
+  ['Erkek veya kadın, mümin olarak kim salih amel işlerse onu güzel bir hayatla yaşatacağız.', 'Nahl, 97'],
+  ['Onların işleri aralarında danışma iledir.', 'Şûrâ, 38'],
+  ['Bir topluluğa olan kininiz sizi adaletsizliğe sürüklemesin. Adaletli olun; bu takvaya daha yakındır.', 'Mâide, 8'],
+  ['Herkes yarın için önceden ne gönderdiğine baksın.', 'Haşr, 18'],
+  ['Ölçüde ve tartıda hile yapanların vay haline!', 'Mutaffifîn, 1'],
+  ['Allah alışverişi helal, faizi haram kılmıştır.', 'Bakara, 275'],
+  ['Namaz kılınınca yeryüzüne dağılın ve Allah\'ın lütfundan nasip arayın. Allah\'ı çok anın ki kurtuluşa eresiniz.', 'Cuma, 10'],
+  ['Ey iman edenler! Sabredin, sabırda yarışın.', 'Âl-i İmrân, 200'],
+  ['Senden başka hiçbir ilah yoktur. Seni bütün eksikliklerden tenzih ederim. Gerçekten ben zalimlerden oldum.', 'Enbiyâ, 87'],
+  ['Rabbimiz! Bize dünyada iyilik ver, ahirette de iyilik ver ve bizi ateş azabından koru.', 'Bakara, 201'],
+];
+function pickAyet(){
+  let last = -1; try { last = +localStorage.getItem('iyf.ayet'); } catch {}
+  let i; do { i = Math.floor(Math.random() * AYETLER.length); } while (i === last && AYETLER.length > 1);
+  try { localStorage.setItem('iyf.ayet', i); } catch {}
+  return i;
+}
+function ayetCard(){
+  if (UI.ayet == null) UI.ayet = pickAyet();
+  const [t, r] = AYETLER[UI.ayet];
+  return `<figure class="ayet"><blockquote>${esc(t)}</blockquote><figcaption>${esc(r)}</figcaption></figure>`;
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){ hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 30000){ UI.ayet = null; if (DB && UI.tab === 'home' && $('#sheet').hidden) render(); }
+});
+
 function recentNotes(){
   const all = DB.courses.flatMap(c => c.notes.map(n => ({n, c}))).sort((a, b) => (b.n.updated || 0) - (a.n.updated || 0)).slice(0, 3);
   if (!all.length) return `<div class="list"><div class="empty"><i>Henüz not yok.</i></div></div>`;
@@ -2176,7 +2244,7 @@ function workoutRow(w, day, editable){
 /* ---------- Aksiyonlar ---------- */
 const findPw = id => DB.passwords.find(p => p.id === id);
 const A = {
-  tab: d => { UI.selMode = false; if (d.k !== 'vault') UI.pwFolder = null; if (d.k === 'home'){ UI.homeDay = null; UI.fanFocus = null; } UI.tab = d.k; if (d.k !== 'notes') UI.course = null; render(); scrollTo(0,0); },
+  tab: d => { UI.selMode = false; if (d.k !== 'vault') UI.pwFolder = null; if (d.k === 'home'){ UI.homeDay = null; UI.fanFocus = null; UI.ayet = null; } UI.tab = d.k; if (d.k !== 'notes') UI.course = null; render(); scrollTo(0,0); },
   lock: () => showLock(),
   menuGo: d => { closeSheet(); A[d.to](); },
   addMenu: () => {
@@ -2670,7 +2738,7 @@ function plogSheet(){
 }
 
 /* ---------- Güncelleme kontrolü ---------- */
-const APP_VER = '22';
+const APP_VER = '23';
 let SWREG = null, updShown = false;
 async function checkUpdate(){
   try {
