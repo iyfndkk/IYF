@@ -1632,10 +1632,10 @@ function saleRow(x){
 function salesView(){
   const L = [...DB.sales].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
   const sum = m => L.filter(x => x.pay === m && x.amount != null).reduce((a, x) => a + x.amount, 0);
-  const cnt = m => L.filter(x => x.pay === m).length;
+  const cnt = m => L.filter(x => x.pay === m).reduce((t, x) => t + (x.qty || 1), 0);
   const qty = L.reduce((a, x) => a + (x.qty || 1), 0);
   const open = L.filter(x => x.amount == null || !x.pay).length;
-  const tiles = `<div class="stiles"><div class="st iban"><small>IBAN</small><b>${fmtTL(sum('iban'))}</b><span>${cnt('iban')} satış</span></div><div class="st cash"><small>CASH</small><b>${fmtTL(sum('cash'))}</b><span>${cnt('cash')} satış</span></div></div>
+  const tiles = `<div class="stiles"><div class="st iban"><small>IBAN</small><b>${fmtTL(sum('iban'))}</b><span>${cnt('iban')} adet</span></div><div class="st cash"><small>CASH</small><b>${fmtTL(sum('cash'))}</b><span>${cnt('cash')} adet</span></div></div>
     <div class="stot"><span>Toplam <b>${fmtTL(sum('iban') + sum('cash'))}</b></span><span>${qty} adet satıldı${open ? ` · <em>${open} eksik</em>` : ''}</span></div>`;
   if (!L.length) return tiles + `<div class="list" style="margin-top:12px"><div class="empty"><i>Henüz satış yok.</i>Sağ üstteki + ile "Satış ekle".</div></div>`;
   let html = '', last = '';
@@ -2670,7 +2670,7 @@ function plogSheet(){
 }
 
 /* ---------- Güncelleme kontrolü ---------- */
-const APP_VER = '21';
+const APP_VER = '22';
 let SWREG = null, updShown = false;
 async function checkUpdate(){
   try {
